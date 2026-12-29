@@ -2,43 +2,38 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>画跃 Draw & Jump</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>画跃 2.0</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#eef1f8;color:#26324a;font-family:system-ui,sans-serif;text-align:center}
-h1{margin:18px 0 5px;font-size:28px}
-p{font-size:14px;color:#65718b}
-canvas{display:block;width:100%;height:65vh;max-height:570px;touch-action:none}
-#paper{background:white;border:2px solid #26324a;border-radius:12px}
-#game{display:none;background:linear-gradient(#e5eafa,#f9faff);border-radius:12px}
+body{margin:0;background:#edf0f8;color:#26324a;font-family:system-ui;text-align:center;overscroll-behavior:none}
 main{width:min(94%,480px);margin:auto}
-button{padding:13px 24px;margin:8px 3px;border:0;border-radius:12px;background:#526ee8;color:white;font-size:16px;font-weight:bold}
-.secondary{background:#8b95ab}
-#hud{display:none;justify-content:space-between;font-weight:bold;padding:10px 4px}
-#message{min-height:24px;font-weight:bold}
+h1{margin:18px 0 5px;font-size:27px}
+#message{min-height:30px;color:#65718b;font-size:14px}
+canvas{display:block;width:100%;height:64vh;max-height:600px;touch-action:none;border-radius:16px}
+#paper{background:white;border:2px solid #27324a}
+#game{display:none;background:linear-gradient(#dce5fa,#f7f8fc)}
+button{border:0;border-radius:12px;padding:12px 18px;margin:7px 3px;background:#526ee8;color:white;font-size:15px;font-weight:bold}
+.secondary{background:#8994aa}
+#hud{display:none;justify-content:space-between;padding:12px;font-weight:bold}
+#gameControls{display:none}
 </style>
 </head>
 <body>
 <main>
-<h1 id="title">画跃 DRAW & JUMP</h1>
-<p id="message">亲手画一个火柴人，赋予它生命。</p>
-
+<h1>画跃 DRAW & JUMP</h1>
+<div id="message">画出一个属于你的火柴人</div>
 <div id="hud">
-<span>得分：<b id="score">0</b></span>
-<span>最高：<b id="best">0</b></span>
+<span>得分 <b id="score">0</b></span>
+<span>最高 <b id="best">0</b></span>
 </div>
-
 <canvas id="paper"></canvas>
 <canvas id="game"></canvas>
-
 <div id="drawControls">
 <button class="secondary" onclick="clearPaper()">清空重画</button>
-<button onclick="awaken()">完成，唤醒角色</button>
+<button onclick="awaken()">赋予生命</button>
 </div>
-
-<div id="gameControls" style="display:none">
-<p>长按屏幕蓄力，松手跳跃</p>
+<div id="gameControls">
 <button class="secondary" onclick="restart()">重新挑战</button>
 <button class="secondary" onclick="location.reload()">重新画角色</button>
 </div>
@@ -49,50 +44,43 @@ const paper=document.getElementById('paper');
 const pc=paper.getContext('2d');
 const game=document.getElementById('game');
 const ctx=game.getContext('2d');
-const message=document.getElementById('message');
+const msg=document.getElementById('message');
 
-let drawing=false;
-let strokes=[];
-let active=null;
-let hero=[];
-let heroWidth=30;
-let mode='draw';
-let score=0;
-let best=0;
+let mode='draw',strokes=[],active=null,drawing=false;
+let hero=[],W=0,H=0,pw=0,ph=0;
 
-try{best=Number(localStorage.getItem('drawBest')||0)}catch(e){}
-document.getElementById('best').textContent=best;
-
-function sizeCanvas(c){
+function setup(c){
 const r=c.getBoundingClientRect();
-c.width=Math.round(r.width*devicePixelRatio);
-c.height=Math.round(r.height*devicePixelRatio);
-const g=c.getContext('2d');
-g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+const d=devicePixelRatio||1;
+c.width=Math.round(r.width*d);
+c.height=Math.round(r.height*d);
+c.getContext('2d').setTransform(d,0,0,d,0,0);
 return {w:r.width,h:r.height};
 }
 
-let paperSize=sizeCanvas(paper);
-let W=0,H=0;
+function initPaper(){
+const s=setup(paper);pw=s.w;ph=s.h;
+}
+initPaper();
 
 function point(e){
 const r=paper.getBoundingClientRect();
 return {x:e.clientX-r.left,y:e.clientY-r.top};
 }
 
-function drawPaper(){
-pc.clearRect(0,0,paperSize.w,paperSize.h);
+function paintPaper(){
+pc.clearRect(0,0,pw,ph);
 pc.strokeStyle='#26324a';
-pc.fillStyle='#26324a';
 pc.lineWidth=4;
 pc.lineCap='round';
 pc.lineJoin='round';
 
-for(const stroke of strokes){
-if(!stroke.length)continue;
+for(const s of strokes){
+if(!s.length)continue;
 pc.beginPath();
-pc.moveTo(stroke[0].x,stroke[0].y);
-for(const p of stroke)pc.lineTo(p.x,p.y);
+pc.moveTo(s[0].x,s[0].y);
+for(const p of s)pc.lineTo(p.x,p.y);
+if(s.length===1)pc.lineTo(s[0].x+.1,s[0].y+.1);
 pc.stroke();
 }
 }
@@ -103,314 +91,262 @@ e.preventDefault();
 drawing=true;
 active=[point(e)];
 strokes.push(active);
-try{paper.setPointerCapture(e.pointerId)}catch(err){}
-drawPaper();
+paper.setPointerCapture(e.pointerId);
+paintPaper();
 });
 
 paper.addEventListener('pointermove',e=>{
 if(!drawing||!active)return;
 e.preventDefault();
 active.push(point(e));
-drawPaper();
+paintPaper();
 });
 
-function endDrawing(){
-drawing=false;
-active=null;
-}
-
-paper.addEventListener('pointerup',endDrawing);
-paper.addEventListener('pointercancel',endDrawing);
+function stopDraw(){drawing=false;active=null}
+paper.addEventListener('pointerup',stopDraw);
+paper.addEventListener('pointercancel',stopDraw);
 
 function clearPaper(){
 strokes=[];
-active=null;
-drawPaper();
-message.textContent='重新画一个属于你的角色吧！';
+paintPaper();
+msg.textContent='重新画一个属于你的角色';
 }
 
 function prepareHero(){
 const all=strokes.flat();
-const minX=Math.min(...all.map(p=>p.x));
-const maxX=Math.max(...all.map(p=>p.x));
-const minY=Math.min(...all.map(p=>p.y));
-const maxY=Math.max(...all.map(p=>p.y));
+const x0=Math.min(...all.map(p=>p.x));
+const x1=Math.max(...all.map(p=>p.x));
+const y0=Math.min(...all.map(p=>p.y));
+const y1=Math.max(...all.map(p=>p.y));
+const scale=76/Math.max(x1-x0,y1-y0,1);
 
-const scale=85/Math.max(maxY-minY,maxX-minX,1);
-
-heroWidth=(maxX-minX)*scale;
-
-hero=strokes.map(stroke=>stroke.map(p=>({
-x:(p.x-(minX+maxX)/2)*scale,
-y:(p.y-maxY)*scale
+hero=strokes.map(s=>s.map(p=>({
+x:(p.x-(x0+x1)/2)*scale,
+y:(p.y-y1)*scale
 })));
 }
 
-function drawHero(g,x,y,scale=1,angle=0){
+function drawHero(g,x,y,scale=1,angle=0,squash=1,color='#20283d',alpha=1){
 g.save();
+g.globalAlpha=alpha;
 g.translate(x,y);
 g.rotate(angle);
-g.scale(scale,scale);
-g.strokeStyle='#202940';
-g.lineWidth=3.8;
+g.scale(scale,scale*squash);
+g.lineWidth=4;
 g.lineCap='round';
 g.lineJoin='round';
 
-for(const stroke of hero){
+for(const s of hero){
+if(!s.length)continue;
 g.beginPath();
-stroke.forEach((p,i)=>{
-if(i===0)g.moveTo(p.x,p.y);
-else g.lineTo(p.x,p.y);
-});
+g.strokeStyle=color;
+g.moveTo(s[0].x,s[0].y);
+for(const p of s)g.lineTo(p.x,p.y);
+if(s.length===1)g.lineTo(s[0].x+.1,s[0].y+.1);
 g.stroke();
 }
 g.restore();
 }
 
-let awakenTime=0;
-
 function awaken(){
-if(strokes.length===0){
-message.textContent='请先画一个火柴人！';
+if(!strokes.length){
+msg.textContent='先画一个火柴人吧！';
 return;
 }
 
 prepareHero();
 mode='awaken';
-awakenTime=0;
-
 document.getElementById('drawControls').style.display='none';
-message.textContent='嘘……它好像醒来了！';
 
-requestAnimationFrame(animateAwaken);
-}
+let start=null;
 
-function animateAwaken(t){
-if(mode!=='awaken')return;
-if(!awakenTime)awakenTime=t;
+function frame(t){
+if(start===null)start=t;
+const p=Math.min((t-start)/2400,1);
 
-const progress=Math.min((t-awakenTime)/2400,1);
+pc.clearRect(0,0,pw,ph);
 
-pc.clearRect(0,0,paperSize.w,paperSize.h);
+pc.fillStyle='#f4f6fb';
+pc.fillRect(0,0,pw,ph);
 
-pc.strokeStyle='#c6cddd';
+pc.strokeStyle='#dce1eb';
 pc.lineWidth=1;
 
-for(let i=0;i<20;i++){
-pc.beginPath();
-pc.moveTo(0,i*28);
-pc.lineTo(paperSize.w,i*28);
-pc.stroke();
+for(let i=0;i<pw;i+=25){
+pc.beginPath();pc.moveTo(i,0);pc.lineTo(i,ph);pc.stroke();
+}
+for(let i=0;i<ph;i+=25){
+pc.beginPath();pc.moveTo(0,i);pc.lineTo(pw,i);pc.stroke();
 }
 
-const x=paperSize.w/2;
-const y=paperSize.h*.65;
+const ease=1-Math.pow(1-p,3);
 
 pc.save();
-pc.translate(x,y);
-pc.transform(1,-progress*.25,0,1-progress*.25,0,0);
-pc.translate(-x,-y);
-
-drawHero(pc,x,y,1+progress*.35);
-
+pc.translate(pw/2,ph*.65);
+pc.transform(1,-.25*(1-ease),0,1,0,0);
+drawHero(pc,0,0,1+ease*.3,-.12*(1-ease),.5+ease*.5);
 pc.restore();
 
-if(progress<1){
-requestAnimationFrame(animateAwaken);
-}else{
-startGame();
+pc.strokeStyle=`rgba(90,120,255,${.7*(1-p)})`;
+pc.lineWidth=3;
+pc.beginPath();
+pc.ellipse(pw/2,ph*.65,20+100*p,8+30*p,0,0,Math.PI*2);
+pc.stroke();
+
+msg.textContent=p<.5?'它开始动了……':'生命正在苏醒！';
+
+if(p<1)requestAnimationFrame(frame);
+else startGame();
 }
+requestAnimationFrame(frame);
 }
 
-let platforms=[];
-let particles=[];
-let current=0;
-let camera=0;
-let cameraGoal=0;
-let charge=0;
-let charging=false;
-let jumping=false;
-let moving=false;
-let dead=false;
-let jump=null;
-let shake=0;
-let crackStage=0;
-let lastTime=0;
-let lastLand=0;
+let platforms=[],particles=[],effects=[];
+let score=0,best=0,combo=0,current=0;
+let camera=0,cameraGoal=0;
+let charge=0,charging=false,jumping=false,moving=false,dead=false;
+let jump=null,shake=0,last=0,landing=0,crackStage=0;
+let deadY=0,deadV=0;
 
-const colors=['#8399ef','#70cbb8','#f3b98b','#b59be5','#e99da9','#79bce3'];
+try{best=Number(localStorage.getItem('drawBest')||0)}catch(e){}
+document.getElementById('best').textContent=best;
+
+const colors=['#8da3ef','#76cdbb','#f2b787','#b5a0e7','#e99eaf','#76bce0'];
+
+function makePlatform(x){
+return {x,y:H*.66,w:60+Math.random()*25,color:colors[Math.floor(Math.random()*colors.length)]};
+}
 
 function startGame(){
 mode='game';
 paper.style.display='none';
 game.style.display='block';
-
-const s=sizeCanvas(game);
-W=s.w;
-H=s.h;
+const s=setup(game);W=s.w;H=s.h;
 
 document.getElementById('hud').style.display='flex';
 document.getElementById('gameControls').style.display='block';
 
 restart();
+last=0;
 requestAnimationFrame(loop);
 }
 
-function makePlatform(x){
-return {
-x,
-y:H*.67,
-w:72+Math.random()*22,
-color:colors[Math.floor(Math.random()*colors.length)]
-};
-}
-
 function restart(){
-score=0;
-current=0;
-camera=0;
-cameraGoal=0;
-charge=0;
-charging=false;
-jumping=false;
-moving=false;
-dead=false;
-jump=null;
-particles=[];
-shake=0;
-crackStage=0;
-
-platforms=[
-makePlatform(W*.30),
-makePlatform(W*.30+120+Math.random()*70)
-];
-
+score=0;combo=0;current=0;
+camera=0;cameraGoal=0;
+charge=0;charging=false;jumping=false;
+moving=false;dead=false;jump=null;
+particles=[];effects=[];shake=0;landing=0;
+platforms=[makePlatform(W*.30),makePlatform(W*.30+145)];
 document.getElementById('score').textContent=0;
-message.textContent='你的火柴人已经站起来了！';
+msg.textContent='长按蓄力，松手跳跃';
 }
 
 function addPlatform(){
-const last=platforms[platforms.length-1];
-platforms.push(makePlatform(last.x+120+Math.random()*95));
+const p=platforms[platforms.length-1];
+platforms.push(makePlatform(p.x+120+Math.random()*95));
 }
 
-function diamond(g,p){
-const x=p.x-camera;
-const y=p.y;
-const w=p.w;
-const d=19;
+function drawPlatform(p){
+const x=p.x-camera,y=p.y,w=p.w,d=18;
 
-g.fillStyle='#00000014';
-g.beginPath();
-g.ellipse(x+5,y+35,w*.9,17,0,0,Math.PI*2);
-g.fill();
+ctx.fillStyle='#202b5018';
+ctx.beginPath();
+ctx.ellipse(x+8,y+38,w*.9,15,0,0,Math.PI*2);
+ctx.fill();
 
-g.fillStyle='#6376ba';
-g.beginPath();
-g.moveTo(x-w,y);
-g.lineTo(x,y+d);
-g.lineTo(x,y+d+26);
-g.lineTo(x-w,y+26);
-g.closePath();
-g.fill();
+ctx.fillStyle='#687bb8';
+ctx.beginPath();
+ctx.moveTo(x-w,y);ctx.lineTo(x,y+d);
+ctx.lineTo(x,y+d+26);ctx.lineTo(x-w,y+26);
+ctx.closePath();ctx.fill();
 
-g.fillStyle='#52649f';
-g.beginPath();
-g.moveTo(x+w,y);
-g.lineTo(x,y+d);
-g.lineTo(x,y+d+26);
-g.lineTo(x+w,y+26);
-g.closePath();
-g.fill();
+ctx.fillStyle='#52629b';
+ctx.beginPath();
+ctx.moveTo(x+w,y);ctx.lineTo(x,y+d);
+ctx.lineTo(x,y+d+26);ctx.lineTo(x+w,y+26);
+ctx.closePath();ctx.fill();
 
-g.fillStyle=p.color;
-g.beginPath();
-g.moveTo(x,y-d);
-g.lineTo(x+w,y);
-g.lineTo(x,y+d);
-g.lineTo(x-w,y);
-g.closePath();
-g.fill();
+ctx.fillStyle=p.color;
+ctx.beginPath();
+ctx.moveTo(x,y-d);ctx.lineTo(x+w,y);
+ctx.lineTo(x,y+d);ctx.lineTo(x-w,y);
+ctx.closePath();ctx.fill();
+
+ctx.strokeStyle='#ffffff80';
+ctx.lineWidth=1.5;
+ctx.beginPath();
+ctx.moveTo(x-w,y);ctx.lineTo(x,y-d);
+ctx.lineTo(x+w,y);
+ctx.stroke();
 }
 
 function burst(x,y,n,power=1){
 for(let i=0;i<n;i++){
 const a=Math.random()*Math.PI*2;
-const speed=(1+Math.random()*5)*power;
-
+const v=(1+Math.random()*5)*power;
 particles.push({
-x,y,
-vx:Math.cos(a)*speed,
-vy:Math.sin(a)*speed-2,
-life:1,
-size:1+Math.random()*4,
-color:Math.random()<.5?'#ffae50':'#7588c4'
+x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,
+life:1,size:2+Math.random()*5,
+color:['#ffad4b','#f8df9a','#8797d8','#68769c'][i%4]
 });
 }
 }
 
-function drawCracks(p){
-const x=p.x-camera;
-const y=p.y-2;
-
-ctx.save();
-ctx.translate(x,y);
-ctx.scale(1,.45);
-ctx.strokeStyle='#35436a';
-ctx.lineWidth=1+charge*2;
-
-for(let i=0;i<6+Math.floor(charge*12);i++){
-const a=i*2.399;
-const r=10+charge*(35+(i*17)%50);
-
-ctx.beginPath();
-ctx.moveTo(0,0);
-ctx.lineTo(Math.cos(a)*r*.55,Math.sin(a)*r*.55);
-ctx.lineTo(Math.cos(a+.3)*r,Math.sin(a+.3)*r);
-ctx.stroke();
+function ring(x,y){
+effects.push({x,y,r:8,life:1});
 }
 
+function cracks(p){
+const x=p.x-camera,y=p.y;
+ctx.save();
+ctx.translate(x,y);
+ctx.scale(1,.42);
+ctx.strokeStyle='#35405f';
+ctx.lineWidth=1.5+charge*2;
+
+for(let i=0;i<8+charge*16;i++){
+const a=i*2.399;
+const r=8+charge*(28+i*2.5);
+ctx.beginPath();
+ctx.moveTo(0,0);
+ctx.lineTo(Math.cos(a)*r*.5,Math.sin(a)*r*.5);
+ctx.lineTo(Math.cos(a+.35)*r,Math.sin(a+.35)*r);
+ctx.stroke();
+}
 ctx.restore();
 }
 
-function beginCharge(e){
-if(mode!=='game'||jumping||moving||dead||charging)return;
-
+game.addEventListener('pointerdown',e=>{
+if(mode!=='game'||charging||jumping||moving||dead)return;
 e.preventDefault();
-charging=true;
-charge=0;
-crackStage=0;
+charging=true;charge=0;crackStage=0;
+game.setPointerCapture(e.pointerId);
+});
 
-try{game.setPointerCapture(e.pointerId)}catch(err){}
-}
-
-function releaseCharge(e){
+function release(){
 if(!charging)return;
-
 charging=false;
 jumping=true;
 
 const p=platforms[current];
-
-const distance=70+charge*210;
-
-burst(p.x,p.y-8,18+Math.floor(charge*30),1+charge*2);
-shake=charge*10;
-
 jump={
 from:p.x,
-to:p.x+distance,
+to:p.x+70+charge*210,
 y:p.y,
 time:0,
-duration:550
+duration:600,
+power:charge
 };
 
-message.textContent='起跳！';
+burst(p.x,p.y,25+charge*55,1+charge*2);
+ring(p.x,p.y);
+shake=8+charge*14;
+msg.textContent='起跳！';
 }
 
-game.addEventListener('pointerdown',beginCharge);
-game.addEventListener('pointerup',releaseCharge);
-game.addEventListener('pointercancel',releaseCharge);
+game.addEventListener('pointerup',release);
+game.addEventListener('pointercancel',release);
 game.addEventListener('contextmenu',e=>e.preventDefault());
 
 function land(){
@@ -419,10 +355,13 @@ const error=Math.abs(jump.to-target.x);
 
 jumping=false;
 
-if(error<target.w*.72){
+if(error<target.w*.68){
 current++;
+landing=1;
 
-const points=error<12?2:1;
+const perfect=error<12;
+combo=perfect?combo+1:0;
+const points=perfect?2+Math.min(combo-1,3):1;
 score+=points;
 
 document.getElementById('score').textContent=score;
@@ -433,39 +372,36 @@ document.getElementById('best').textContent=best;
 try{localStorage.setItem('drawBest',best)}catch(e){}
 }
 
-burst(target.x,target.y-8,points===2?35:14,1.5);
-shake=points===2?8:3;
+burst(target.x,target.y,perfect?45:20,1.5);
+ring(target.x,target.y);
+shake=perfect?12:5;
 
-message.textContent=points===2?'完美落地！+2':'成功落地！+1';
+msg.textContent=perfect
+?'完美落地 ×'+combo+'　+'+points
+:'成功落地　+1';
 
 addPlatform();
-
 cameraGoal=target.x-W*.30;
 moving=true;
-lastLand=Date.now();
 
 }else{
 dead=true;
-message.textContent='掉下去了！点击重新挑战。';
+deadY=platforms[current].y;
+deadV=-2;
+msg.textContent='挑战失败，点击重新挑战';
 }
-
 jump=null;
 }
 
-function drawParticles(dt){
+function drawEffects(dt){
 for(let i=particles.length-1;i>=0;i--){
 const p=particles[i];
-
 p.x+=p.vx*dt/16;
 p.y+=p.vy*dt/16;
-p.vy+=.12*dt/16;
-p.life-=dt/700;
+p.vy+=.15*dt/16;
+p.life-=dt/850;
 
-if(p.life<=0){
-particles.splice(i,1);
-continue;
-}
-
+if(p.life<=0){particles.splice(i,1);continue}
 ctx.globalAlpha=p.life;
 ctx.fillStyle=p.color;
 ctx.beginPath();
@@ -473,108 +409,110 @@ ctx.arc(p.x-camera,p.y,p.size*p.life,0,Math.PI*2);
 ctx.fill();
 }
 
+for(let i=effects.length-1;i>=0;i--){
+const e=effects[i];
+e.r+=dt*.22;
+e.life-=dt/500;
+if(e.life<=0){effects.splice(i,1);continue}
+ctx.globalAlpha=e.life;
+ctx.strokeStyle='#ffd081';
+ctx.lineWidth=3;
+ctx.beginPath();
+ctx.ellipse(e.x-camera,e.y,e.r,e.r*.42,0,0,Math.PI*2);
+ctx.stroke();
+}
 ctx.globalAlpha=1;
 }
 
 function loop(t){
 if(mode!=='game')return;
-
-const dt=Math.min(t-lastTime||16,35);
-lastTime=t;
+const dt=Math.min(last?t-last:16,35);
+last=t;
 
 ctx.clearRect(0,0,W,H);
-
 ctx.save();
 
 if(shake>.1){
 ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
-shake*=.88;
+shake*=.87;
 }
 
 for(const p of platforms){
-if(p.x-camera>-120&&p.x-camera<W+120){
-diamond(ctx,p);
-}
+if(p.x-camera>-120&&p.x-camera<W+120)drawPlatform(p);
 }
 
 const p=platforms[current];
 
 if(charging){
-charge=Math.min(charge+dt/1300,1);
-
+charge=Math.min(1,charge+dt/1300);
 const stage=Math.floor(charge*6);
 
 if(stage>crackStage){
 crackStage=stage;
-burst(p.x,p.y-8,stage*3,1+charge);
-shake=stage*1.3;
+burst(p.x,p.y,stage*3,1+charge);
+shake=stage*1.5;
 }
 
-ctx.fillStyle=`rgba(255,160,70,${.12+charge*.25})`;
+ctx.fillStyle=charge>.85?'#ff613c45':'#ffc15b45';
 ctx.beginPath();
-ctx.ellipse(p.x-camera,p.y,25+charge*35,12+charge*10,0,0,Math.PI*2);
+ctx.ellipse(p.x-camera,p.y,20+charge*35,8+charge*15,0,0,Math.PI*2);
 ctx.fill();
 
-drawCracks(p);
+cracks(p);
 
-message.textContent='能量 '+Math.round(charge*100)+'%';
-}
+const tremble=(Math.random()-.5)*charge*5;
+drawHero(ctx,p.x-camera+tremble,p.y-8,1.1,0,1-charge*.4);
 
-if(jumping&&jump){
+msg.textContent=charge===1?'能量已满！':`蓄力 ${Math.round(charge*100)}%`;
+
+}else if(jumping&&jump){
 jump.time+=dt;
+const q=Math.min(jump.time/jump.duration,1);
+const arc=Math.sin(q*Math.PI);
+const x=jump.from+(jump.to-jump.from)*q;
+const y=jump.y-10-arc*(85+jump.power*55);
 
-const progress=Math.min(jump.time/jump.duration,1);
-const x=jump.from+(jump.to-jump.from)*progress;
-const y=jump.y-10-Math.sin(progress*Math.PI)*115;
-
-if(progress>.12){
-ctx.globalAlpha=.18;
-drawHero(ctx,x-camera-10,y+12,.75);
-ctx.globalAlpha=1;
+for(let i=3;i>=1;i--){
+drawHero(ctx,x-camera-i*8,y+i*5,1.05,q*Math.PI*2,1,'#738be7',.12);
 }
 
-drawHero(ctx,x-camera,y,.85,Math.sin(progress*Math.PI)*.18);
+drawHero(ctx,x-camera,y,1.1,q*Math.PI*2);
 
-if(progress>=1)land();
+if(q>=1)land();
 
 }else if(dead){
-drawHero(ctx,jump?jump.to-camera:p.x-camera,H+70,.8);
+deadV+=.45*dt/16;
+deadY+=deadV*dt/16;
+drawHero(ctx,p.x-camera+55,deadY,1.1,deadY*.025);
+
 }else{
-drawHero(ctx,p.x-camera,p.y-10,.85-charge*.08);
+const squash=landing>0?1-landing*.25:1;
+drawHero(ctx,p.x-camera,p.y-8,1.1,0,squash);
+landing=Math.max(0,landing-dt/180);
 }
 
-drawParticles(dt);
-
+drawEffects(dt);
 ctx.restore();
 
 if(moving){
-camera+=(cameraGoal-camera)*.12;
-
+camera+=(cameraGoal-camera)*.13;
 if(Math.abs(cameraGoal-camera)<1){
-camera=cameraGoal;
-moving=false;
+camera=cameraGoal;moving=false;
 }
 }
 
 ctx.fillStyle='#ffffff';
-ctx.fillRect(20,H-45,W-40,12);
+ctx.fillRect(20,H-38,W-40,12);
 
-ctx.fillStyle=charge>.7?'#ff9e45':'#7289ef';
-ctx.fillRect(20,H-45,(W-40)*charge,12);
+ctx.fillStyle=charge>.85?'#ff6747':'#7389ed';
+ctx.fillRect(20,H-38,(W-40)*charge,12);
 
-ctx.fillStyle='#53617f';
-ctx.font='12px sans-serif';
-ctx.fillText('蓄力条',20,H-53);
+ctx.fillStyle='#59657e';
+ctx.font='12px system-ui';
+ctx.fillText('蓄力能量',20,H-46);
 
 requestAnimationFrame(loop);
 }
-
-window.addEventListener('resize',()=>{
-if(mode==='draw'){
-paperSize=sizeCanvas(paper);
-drawPaper();
-}
-});
 </script>
 </body>
 </html>
