@@ -1,518 +1,599 @@
+
 <!DOCTYPE html>
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>画跃 2.0</title>
+<title>Draw & Jump V3</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#edf0f8;color:#26324a;font-family:system-ui;text-align:center;overscroll-behavior:none}
-main{width:min(94%,480px);margin:auto}
-h1{margin:18px 0 5px;font-size:27px}
-#message{min-height:30px;color:#65718b;font-size:14px}
-canvas{display:block;width:100%;height:64vh;max-height:600px;touch-action:none;border-radius:16px}
-#paper{background:white;border:2px solid #27324a}
-#game{display:none;background:linear-gradient(#dce5fa,#f7f8fc)}
-button{border:0;border-radius:12px;padding:12px 18px;margin:7px 3px;background:#526ee8;color:white;font-size:15px;font-weight:bold}
-.secondary{background:#8994aa}
-#hud{display:none;justify-content:space-between;padding:12px;font-weight:bold}
-#gameControls{display:none}
+body{margin:0;background:#cce9e6;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+canvas{display:block;width:100vw;height:100dvh}
+.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
+.content{pointer-events:auto;text-align:center;background:#ffffffed;padding:25px;border-radius:24px;width:85%;max-width:340px;box-shadow:0 12px 35px #305c6833}
+h1{font-size:27px;color:#284f5b;margin:0 0 12px}
+p{color:#55717a;font-size:14px;line-height:1.6}
+button{border:0;border-radius:14px;padding:13px 24px;background:#267d87;color:white;font-size:17px;font-weight:bold;margin:6px;cursor:pointer}
+button:disabled{opacity:.4}
+#hud{position:absolute;top:env(safe-area-inset-top,15px);left:0;width:100%;padding:20px;display:none;justify-content:space-between;color:#234b55;font-weight:bold;font-size:21px;pointer-events:none}
+#hint{position:absolute;bottom:35px;width:100%;text-align:center;color:#345f69;font-size:15px;pointer-events:none}
+#power{position:absolute;bottom:70px;left:20%;width:60%;height:10px;background:#ffffff99;border-radius:10px;overflow:hidden;display:none}
+#fill{height:100%;width:0;background:#277e89}
 </style>
 </head>
 <body>
-<main>
-<h1>画跃 DRAW & JUMP</h1>
-<div id="message">画出一个属于你的火柴人</div>
-<div id="hud">
-<span>得分 <b id="score">0</b></span>
-<span>最高 <b id="best">0</b></span>
-</div>
-<canvas id="paper"></canvas>
+
 <canvas id="game"></canvas>
-<div id="drawControls">
-<button class="secondary" onclick="clearPaper()">清空重画</button>
-<button onclick="awaken()">赋予生命</button>
+
+<div id="hud">
+<span id="score">0</span>
+<span id="level">第 1 关</span>
+<span id="best">最高 0</span>
 </div>
-<div id="gameControls">
-<button class="secondary" onclick="restart()">重新挑战</button>
-<button class="secondary" onclick="location.reload()">重新画角色</button>
+
+<div id="power"><div id="fill"></div></div>
+<div id="hint"></div>
+
+<div class="panel" id="menu">
+<div class="content">
+<h1>DRAW & JUMP</h1>
+<p>先画出你的小人<br>让它活过来，开始跳跃！</p>
+<button id="start">开始游戏</button>
 </div>
-</main>
+</div>
+
+<div class="panel" id="drawing" style="display:none">
+<div class="content">
+<h1>画出你的小人</h1>
+<p>用手指画一个喜欢的角色</p>
+<canvas id="pad" width="260" height="240"
+style="width:100%;height:240px;background:#f0f8f8;border-radius:12px;touch-action:none"></canvas>
+<div>
+<button id="clear">重画</button>
+<button id="awake">唤醒</button>
+</div>
+</div>
+</div>
+
+<div class="panel" id="over" style="display:none">
+<div class="content">
+<h1>游戏结束</h1>
+<p id="result"></p>
+<button id="retry">再来一次</button>
+<button id="redraw">重新画小人</button>
+</div>
+</div>
 
 <script>
-const paper=document.getElementById('paper');
-const pc=paper.getContext('2d');
-const game=document.getElementById('game');
-const ctx=game.getContext('2d');
-const msg=document.getElementById('message');
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const pad=document.getElementById('pad');
+const pc=pad.getContext('2d');
 
-let mode='draw',strokes=[],active=null,drawing=false;
-let hero=[],W=0,H=0,pw=0,ph=0;
+const $=id=>document.getElementById(id);
 
-function setup(c){
-const r=c.getBoundingClientRect();
-const d=devicePixelRatio||1;
-c.width=Math.round(r.width*d);
-c.height=Math.round(r.height*d);
-c.getContext('2d').setTransform(d,0,0,d,0,0);
-return {w:r.width,h:r.height};
+let W,H,scale=1;
+let mode='menu';
+let strokes=[],drawing=false;
+let platforms=[],particles=[];
+let current=0,score=0,level=1,combo=0;
+let best=Number(localStorage.getItem('drawJumpBest')||0);
+let charge=0,charging=false;
+let player={x:0,y:0,z:0};
+let jump=null,camera={x:0,y:0};
+let now=0,last=0,shake=0;
+let spring=false;
+let nextId=0;
+
+function resize(){
+ W=innerWidth;H=innerHeight;
+ const dpr=devicePixelRatio||1;
+ canvas.width=W*dpr;canvas.height=H*dpr;
+ canvas.style.width=W+'px';canvas.style.height=H+'px';
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ scale=Math.min(W/390,H/780);
+}
+addEventListener('resize',resize);
+resize();
+
+function show(id,visible){
+ $(id).style.display=visible?'flex':'none';
 }
 
-function initPaper(){
-const s=setup(paper);pw=s.w;ph=s.h;
-}
-initPaper();
-
-function point(e){
-const r=paper.getBoundingClientRect();
-return {x:e.clientX-r.left,y:e.clientY-r.top};
-}
-
-function paintPaper(){
-pc.clearRect(0,0,pw,ph);
-pc.strokeStyle='#26324a';
-pc.lineWidth=4;
-pc.lineCap='round';
-pc.lineJoin='round';
-
-for(const s of strokes){
-if(!s.length)continue;
-pc.beginPath();
-pc.moveTo(s[0].x,s[0].y);
-for(const p of s)pc.lineTo(p.x,p.y);
-if(s.length===1)pc.lineTo(s[0].x+.1,s[0].y+.1);
-pc.stroke();
-}
+function setMode(m){
+ mode=m;
+ show('menu',m==='menu');
+ show('drawing',m==='drawing');
+ show('over',m==='over');
+ $('hud').style.display=m==='game'?'flex':'none';
+ $('hint').style.display=m==='game'?'block':'none';
+ $('power').style.display='none';
 }
 
-paper.addEventListener('pointerdown',e=>{
-if(mode!=='draw')return;
-e.preventDefault();
-drawing=true;
-active=[point(e)];
-strokes.push(active);
-paper.setPointerCapture(e.pointerId);
-paintPaper();
+function resetPad(){
+ strokes=[];
+ pc.fillStyle='#f0f8f8';
+ pc.fillRect(0,0,pad.width,pad.height);
+ pc.fillStyle='#9db8bc';
+ pc.textAlign='center';
+ pc.font='14px Arial';
+ pc.fillText('在这里画画',130,120);
+}
+resetPad();
+
+function padPoint(e){
+ const r=pad.getBoundingClientRect();
+ return {
+  x:(e.clientX-r.left)*pad.width/r.width,
+  y:(e.clientY-r.top)*pad.height/r.height
+ };
+}
+
+function drawStroke(c,s){
+ if(!s.length)return;
+ c.beginPath();
+ c.moveTo(s[0].x,s[0].y);
+ for(let i=1;i<s.length;i++)c.lineTo(s[i].x,s[i].y);
+ c.stroke();
+ if(s.length===1){
+  c.beginPath();c.arc(s[0].x,s[0].y,3,0,Math.PI*2);c.fill();
+ }
+}
+
+function renderPad(){
+ pc.fillStyle='#f0f8f8';
+ pc.fillRect(0,0,pad.width,pad.height);
+ pc.strokeStyle='#274e58';
+ pc.fillStyle='#274e58';
+ pc.lineWidth=4;
+ pc.lineCap='round';pc.lineJoin='round';
+ strokes.forEach(s=>drawStroke(pc,s));
+}
+
+pad.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ drawing=true;
+ pad.setPointerCapture(e.pointerId);
+ strokes.push([padPoint(e)]);
+ renderPad();
 });
 
-paper.addEventListener('pointermove',e=>{
-if(!drawing||!active)return;
-e.preventDefault();
-active.push(point(e));
-paintPaper();
+pad.addEventListener('pointermove',e=>{
+ if(!drawing)return;
+ strokes[strokes.length-1].push(padPoint(e));
+ renderPad();
 });
 
-function stopDraw(){drawing=false;active=null}
-paper.addEventListener('pointerup',stopDraw);
-paper.addEventListener('pointercancel',stopDraw);
+function endDrawing(){
+ drawing=false;
+}
+pad.addEventListener('pointerup',endDrawing);
+pad.addEventListener('pointercancel',endDrawing);
 
-function clearPaper(){
-strokes=[];
-paintPaper();
-msg.textContent='重新画一个属于你的角色';
+$('clear').onclick=resetPad;
+$('start').onclick=()=>setMode('drawing');
+$('awake').onclick=()=>{
+ if(!strokes.length)return;
+ startGame();
+};
+$('retry').onclick=startGame;
+$('redraw').onclick=()=>{
+ resetPad();
+ setMode('drawing');
+};
+
+function makePlatform(x,y,id,type='normal'){
+ const colors=['#76c9b2','#79b6dc','#d2a8e5','#f1bd79'];
+ return {
+  x,y,id,type,
+  r:type==='start'?50:37,
+  color:colors[Math.floor((id/10)%colors.length)],
+  phase:Math.random()*Math.PI*2,
+  baseX:x,
+  timer:0,
+  gone:false
+ };
 }
 
-function prepareHero(){
-const all=strokes.flat();
-const x0=Math.min(...all.map(p=>p.x));
-const x1=Math.max(...all.map(p=>p.x));
-const y0=Math.min(...all.map(p=>p.y));
-const y1=Math.max(...all.map(p=>p.y));
-const scale=76/Math.max(x1-x0,y1-y0,1);
-
-hero=strokes.map(s=>s.map(p=>({
-x:(p.x-(x0+x1)/2)*scale,
-y:(p.y-y1)*scale
-})));
-}
-
-function drawHero(g,x,y,scale=1,angle=0,squash=1,color='#20283d',alpha=1){
-g.save();
-g.globalAlpha=alpha;
-g.translate(x,y);
-g.rotate(angle);
-g.scale(scale,scale*squash);
-g.lineWidth=4;
-g.lineCap='round';
-g.lineJoin='round';
-
-for(const s of hero){
-if(!s.length)continue;
-g.beginPath();
-g.strokeStyle=color;
-g.moveTo(s[0].x,s[0].y);
-for(const p of s)g.lineTo(p.x,p.y);
-if(s.length===1)g.lineTo(s[0].x+.1,s[0].y+.1);
-g.stroke();
-}
-g.restore();
-}
-
-function awaken(){
-if(!strokes.length){
-msg.textContent='先画一个火柴人吧！';
-return;
-}
-
-prepareHero();
-mode='awaken';
-document.getElementById('drawControls').style.display='none';
-
-let start=null;
-
-function frame(t){
-if(start===null)start=t;
-const p=Math.min((t-start)/2400,1);
-
-pc.clearRect(0,0,pw,ph);
-
-pc.fillStyle='#f4f6fb';
-pc.fillRect(0,0,pw,ph);
-
-pc.strokeStyle='#dce1eb';
-pc.lineWidth=1;
-
-for(let i=0;i<pw;i+=25){
-pc.beginPath();pc.moveTo(i,0);pc.lineTo(i,ph);pc.stroke();
-}
-for(let i=0;i<ph;i+=25){
-pc.beginPath();pc.moveTo(0,i);pc.lineTo(pw,i);pc.stroke();
-}
-
-const ease=1-Math.pow(1-p,3);
-
-pc.save();
-pc.translate(pw/2,ph*.65);
-pc.transform(1,-.25*(1-ease),0,1,0,0);
-drawHero(pc,0,0,1+ease*.3,-.12*(1-ease),.5+ease*.5);
-pc.restore();
-
-pc.strokeStyle=`rgba(90,120,255,${.7*(1-p)})`;
-pc.lineWidth=3;
-pc.beginPath();
-pc.ellipse(pw/2,ph*.65,20+100*p,8+30*p,0,0,Math.PI*2);
-pc.stroke();
-
-msg.textContent=p<.5?'它开始动了……':'生命正在苏醒！';
-
-if(p<1)requestAnimationFrame(frame);
-else startGame();
-}
-requestAnimationFrame(frame);
-}
-
-let platforms=[],particles=[],effects=[];
-let score=0,best=0,combo=0,current=0;
-let camera=0,cameraGoal=0;
-let charge=0,charging=false,jumping=false,moving=false,dead=false;
-let jump=null,shake=0,last=0,landing=0,crackStage=0;
-let deadY=0,deadV=0;
-
-try{best=Number(localStorage.getItem('drawBest')||0)}catch(e){}
-document.getElementById('best').textContent=best;
-
-const colors=['#8da3ef','#76cdbb','#f2b787','#b5a0e7','#e99eaf','#76bce0'];
-
-function makePlatform(x){
-return {x,y:H*.66,w:60+Math.random()*25,color:colors[Math.floor(Math.random()*colors.length)]};
+function generate(){
+ const previous=platforms[platforms.length-1];
+ const id=previous.id+1;
+ const stage=Math.floor((id-1)/10)+1;
+ const dir=Math.random()<.5?-1:1;
+ const distance=Math.min(88+stage*5+Math.random()*14,130);
+ let x=previous.baseX+dir*distance;
+ let y=previous.y-65-Math.random()*12;
+ let type='normal';
+ if(id>2){
+  const r=Math.random();
+  if(r<.14)type='moving';
+  else if(r<.26)type='fragile';
+  else if(r<.36)type='spring';
+  else if(r<.55)type='star';
+ }
+ platforms.push(makePlatform(x,y,id,type));
 }
 
 function startGame(){
-mode='game';
-paper.style.display='none';
-game.style.display='block';
-const s=setup(game);W=s.w;H=s.h;
-
-document.getElementById('hud').style.display='flex';
-document.getElementById('gameControls').style.display='block';
-
-restart();
-last=0;
-requestAnimationFrame(loop);
+ platforms=[makePlatform(0,0,0,'start')];
+ nextId=0;
+ for(let i=0;i<12;i++)generate();
+ particles=[];
+ current=0;score=0;level=1;combo=0;
+ charge=0;charging=false;jump=null;
+ player={x:0,y:0,z:0};
+ camera={x:0,y:0};
+ shake=0;spring=false;
+ $('hint').textContent='按住蓄力，松手跳跃';
+ $('fill').style.width='0%';
+ setMode('game');
+ updateHUD();
 }
 
-function restart(){
-score=0;combo=0;current=0;
-camera=0;cameraGoal=0;
-charge=0;charging=false;jumping=false;
-moving=false;dead=false;jump=null;
-particles=[];effects=[];shake=0;landing=0;
-platforms=[makePlatform(W*.30),makePlatform(W*.30+145)];
-document.getElementById('score').textContent=0;
-msg.textContent='长按蓄力，松手跳跃';
+function updateHUD(){
+ $('score').textContent='⭐ '+score;
+ $('level').textContent='第 '+level+' 关';
+ $('best').textContent='最高 '+best;
 }
 
-function addPlatform(){
-const p=platforms[platforms.length-1];
-platforms.push(makePlatform(p.x+120+Math.random()*95));
+function project(x,y,z=0){
+ return {
+  x:W/2+(x-camera.x)*scale,
+  y:H*.68+(y-camera.y)*scale-z*scale
+ };
+}
+
+function topShape(x,y,r){
+ ctx.beginPath();
+ ctx.moveTo(x,y-r*.65);
+ ctx.lineTo(x+r,y);
+ ctx.lineTo(x,y+r*.65);
+ ctx.lineTo(x-r,y);
+ ctx.closePath();
+}
+
+function shade(hex,amount){
+ let n=parseInt(hex.slice(1),16);
+ let r=Math.max(0,Math.min(255,(n>>16)+amount));
+ let g=Math.max(0,Math.min(255,((n>>8)&255)+amount));
+ let b=Math.max(0,Math.min(255,(n&255)+amount));
+ return `rgb(${r},${g},${b})`;
 }
 
 function drawPlatform(p){
-const x=p.x-camera,y=p.y,w=p.w,d=18;
+ if(p.gone)return;
+ const q=project(p.x,p.y);
+ const r=p.r*scale,h=24*scale;
+ ctx.save();
+ ctx.translate(0,Math.sin(p.phase)*1.5);
+ ctx.fillStyle='#00000022';
+ ctx.beginPath();
+ ctx.ellipse(q.x,q.y+32*scale,r*1.05,r*.48,0,0,Math.PI*2);
+ ctx.fill();
 
-ctx.fillStyle='#202b5018';
-ctx.beginPath();
-ctx.ellipse(x+8,y+38,w*.9,15,0,0,Math.PI*2);
-ctx.fill();
+ ctx.fillStyle=shade(p.color,-32);
+ ctx.beginPath();
+ ctx.moveTo(q.x-r,q.y);
+ ctx.lineTo(q.x,q.y+r*.65);
+ ctx.lineTo(q.x,q.y+r*.65+h);
+ ctx.lineTo(q.x-r,q.y+h);
+ ctx.closePath();ctx.fill();
 
-ctx.fillStyle='#687bb8';
-ctx.beginPath();
-ctx.moveTo(x-w,y);ctx.lineTo(x,y+d);
-ctx.lineTo(x,y+d+26);ctx.lineTo(x-w,y+26);
-ctx.closePath();ctx.fill();
+ ctx.fillStyle=shade(p.color,-55);
+ ctx.beginPath();
+ ctx.moveTo(q.x+r,q.y);
+ ctx.lineTo(q.x,q.y+r*.65);
+ ctx.lineTo(q.x,q.y+r*.65+h);
+ ctx.lineTo(q.x+r,q.y+h);
+ ctx.closePath();ctx.fill();
 
-ctx.fillStyle='#52629b';
-ctx.beginPath();
-ctx.moveTo(x+w,y);ctx.lineTo(x,y+d);
-ctx.lineTo(x,y+d+26);ctx.lineTo(x+w,y+26);
-ctx.closePath();ctx.fill();
+ ctx.fillStyle=p.color;
+ topShape(q.x,q.y,r);ctx.fill();
+ ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.5;
+ topShape(q.x,q.y,r);ctx.stroke();
 
-ctx.fillStyle=p.color;
-ctx.beginPath();
-ctx.moveTo(x,y-d);ctx.lineTo(x+w,y);
-ctx.lineTo(x,y+d);ctx.lineTo(x-w,y);
-ctx.closePath();ctx.fill();
-
-ctx.strokeStyle='#ffffff80';
-ctx.lineWidth=1.5;
-ctx.beginPath();
-ctx.moveTo(x-w,y);ctx.lineTo(x,y-d);
-ctx.lineTo(x+w,y);
-ctx.stroke();
+ if(p.type==='star'){
+  ctx.fillStyle='#fff7a0';
+  ctx.font=`${27*scale}px Arial`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('★',q.x,q.y);
+ }
+ if(p.type==='spring'){
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=3;
+  for(let i=0;i<3;i++){
+   ctx.beginPath();
+   ctx.ellipse(q.x,q.y-i*4*scale,10*scale,5*scale,0,0,Math.PI*2);
+   ctx.stroke();
+  }
+ }
+ if(p.type==='fragile'){
+  ctx.strokeStyle='#805c45';ctx.lineWidth=1.5;
+  ctx.beginPath();
+  ctx.moveTo(q.x-10,q.y-5);
+  ctx.lineTo(q.x,q.y+1);
+  ctx.lineTo(q.x-5,q.y+10);
+  ctx.moveTo(q.x,q.y+1);
+  ctx.lineTo(q.x+12,q.y-6);
+  ctx.stroke();
+  if(p.timer>0){
+   ctx.fillStyle='#e34c4c';
+   ctx.fillRect(q.x-20,q.y-35,40,4);
+   ctx.fillStyle='#fff';
+   ctx.fillRect(q.x-20,q.y-35,40*Math.max(0,1-p.timer/2.3),4);
+  }
+ }
+ if(p.type==='moving'){
+  ctx.fillStyle='#fff';
+  ctx.font=`${16*scale}px Arial`;
+  ctx.fillText('↔',q.x,q.y+2);
+ }
+ ctx.restore();
 }
 
-function burst(x,y,n,power=1){
-for(let i=0;i<n;i++){
-const a=Math.random()*Math.PI*2;
-const v=(1+Math.random()*5)*power;
-particles.push({
-x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,
-life:1,size:2+Math.random()*5,
-color:['#ffad4b','#f8df9a','#8797d8','#68769c'][i%4]
-});
-}
-}
+function drawPlayer(){
+ const q=project(player.x,player.y,player.z);
+ const pts=strokes.flat();
+ if(!pts.length)return;
+ const minX=Math.min(...pts.map(p=>p.x));
+ const maxX=Math.max(...pts.map(p=>p.x));
+ const minY=Math.min(...pts.map(p=>p.y));
+ const maxY=Math.max(...pts.map(p=>p.y));
+ const size=Math.max(maxX-minX,maxY-minY,1);
+ const s=45*scale/size;
+ const cx=(minX+maxX)/2,cy=(minY+maxY)/2;
 
-function ring(x,y){
-effects.push({x,y,r:8,life:1});
-}
+ ctx.save();
+ ctx.translate(q.x,q.y-24*scale);
+ ctx.scale(s,s);
+ ctx.lineCap='round';ctx.lineJoin='round';
 
-function cracks(p){
-const x=p.x-camera,y=p.y;
-ctx.save();
-ctx.translate(x,y);
-ctx.scale(1,.42);
-ctx.strokeStyle='#35405f';
-ctx.lineWidth=1.5+charge*2;
-
-for(let i=0;i<8+charge*16;i++){
-const a=i*2.399;
-const r=8+charge*(28+i*2.5);
-ctx.beginPath();
-ctx.moveTo(0,0);
-ctx.lineTo(Math.cos(a)*r*.5,Math.sin(a)*r*.5);
-ctx.lineTo(Math.cos(a+.35)*r,Math.sin(a+.35)*r);
-ctx.stroke();
-}
-ctx.restore();
-}
-
-game.addEventListener('pointerdown',e=>{
-if(mode!=='game'||charging||jumping||moving||dead)return;
-e.preventDefault();
-charging=true;charge=0;crackStage=0;
-game.setPointerCapture(e.pointerId);
-});
-
-function release(){
-if(!charging)return;
-charging=false;
-jumping=true;
-
-const p=platforms[current];
-jump={
-from:p.x,
-to:p.x+70+charge*210,
-y:p.y,
-time:0,
-duration:600,
-power:charge
-};
-
-burst(p.x,p.y,25+charge*55,1+charge*2);
-ring(p.x,p.y);
-shake=8+charge*14;
-msg.textContent='起跳！';
+ for(let i=5;i>=0;i--){
+  ctx.strokeStyle=i?'#194955':'#315b65';
+  ctx.fillStyle=i?'#194955':'#315b65';
+  ctx.lineWidth=4;
+  ctx.save();
+  ctx.translate(i*.8,i*1.5);
+  strokes.forEach(st=>{
+   ctx.beginPath();
+   ctx.moveTo(st[0].x-cx,st[0].y-cy);
+   for(let j=1;j<st.length;j++){
+    ctx.lineTo(st[j].x-cx,st[j].y-cy);
+   }
+   ctx.stroke();
+   if(st.length===1){
+    ctx.beginPath();
+    ctx.arc(st[0].x-cx,st[0].y-cy,2,0,Math.PI*2);
+    ctx.fill();
+   }
+  });
+  ctx.restore();
+ }
+ ctx.restore();
 }
 
-game.addEventListener('pointerup',release);
-game.addEventListener('pointercancel',release);
-game.addEventListener('contextmenu',e=>e.preventDefault());
+function burst(x,y,color,count=16){
+ for(let i=0;i<count;i++){
+  const a=Math.random()*Math.PI*2;
+  const speed=20+Math.random()*100;
+  particles.push({
+   x,y,
+   vx:Math.cos(a)*speed,
+   vy:Math.sin(a)*speed,
+   life:.4+Math.random()*.4,
+   max:.8,
+   color
+  });
+ }
+}
+
+function drawParticles(dt){
+ for(const p of particles){
+  p.x+=p.vx*dt;
+  p.y+=p.vy*dt;
+  p.vy+=100*dt;
+  p.life-=dt;
+  const q=project(p.x,p.y);
+  ctx.globalAlpha=Math.max(0,p.life/p.max);
+  ctx.fillStyle=p.color;
+  ctx.beginPath();
+  ctx.arc(q.x,q.y,3*scale,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ particles=particles.filter(p=>p.life>0);
+}
+
+function predicted(){
+ if(!charging||jump)return;
+ const target=platforms[current+1];
+ if(!target)return;
+ const max=145+(spring?35:0);
+ const distance=charge*max;
+ const dx=target.x-player.x,dy=target.y-player.y;
+ const len=Math.hypot(dx,dy)||1;
+ const ex=player.x+dx/len*distance;
+ const ey=player.y+dy/len*distance;
+ ctx.setLineDash([5,7]);
+ ctx.strokeStyle='#ffffffbb';
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ for(let i=0;i<=30;i++){
+  const t=i/30;
+  const q=project(
+   player.x+(ex-player.x)*t,
+   player.y+(ey-player.y)*t,
+   Math.sin(t*Math.PI)*75
+  );
+  if(i===0)ctx.moveTo(q.x,q.y);
+  else ctx.lineTo(q.x,q.y);
+ }
+ ctx.stroke();
+ ctx.setLineDash([]);
+ const q=project(ex,ey);
+ ctx.strokeStyle='#ffffff';
+ ctx.beginPath();ctx.ellipse(q.x,q.y,9,5,0,0,Math.PI*2);ctx.stroke();
+}
+
+function launch(){
+ if(mode!=='game'||jump)return;
+ const target=platforms[current+1];
+ if(!target)return;
+ const max=145+(spring?35:0);
+ const distance=charge*max;
+ const dx=target.x-player.x,dy=target.y-player.y;
+ const len=Math.hypot(dx,dy)||1;
+ jump={
+  sx:player.x,sy:player.y,
+  ex:player.x+dx/len*distance,
+  ey:player.y+dy/len*distance,
+  t:0,duration:.55
+ };
+ spring=false;
+ $('power').style.display='none';
+ $('hint').textContent='';
+}
 
 function land(){
-const target=platforms[current+1];
-const error=Math.abs(jump.to-target.x);
-
-jumping=false;
-
-if(error<target.w*.68){
-current++;
-landing=1;
-
-const perfect=error<12;
-combo=perfect?combo+1:0;
-const points=perfect?2+Math.min(combo-1,3):1;
-score+=points;
-
-document.getElementById('score').textContent=score;
-
-if(score>best){
-best=score;
-document.getElementById('best').textContent=best;
-try{localStorage.setItem('drawBest',best)}catch(e){}
+ const target=platforms[current+1];
+ const d=Math.hypot(player.x-target.x,player.y-target.y);
+ if(d>target.r*.85){
+  fail();return;
+ }
+ current++;
+ player.x=target.x;player.y=target.y;player.z=0;
+ const perfect=d<10;
+ combo=perfect?combo+1:0;
+ let add=1;
+ if(perfect)add+=combo;
+ if(target.type==='star')add+=3;
+ score+=add;
+ if(target.type==='spring'){
+  spring=true;
+  $('hint').textContent='弹簧能让下一跳更远！';
+ }else{
+  $('hint').textContent=perfect?'完美降落！':'按住蓄力，松手跳跃';
+ }
+ burst(player.x,player.y,perfect?'#ffe47d':'#ffffff',perfect?30:12);
+ if(perfect)shake=5;
+ const newLevel=Math.floor(current/10)+1;
+ if(newLevel>level){
+  level=newLevel;
+  $('hint').textContent='进入第 '+level+' 关！';
+  burst(player.x,player.y,'#ffd76a',45);
+ }
+ while(platforms.length<current+13)generate();
+ if(score>best){
+  best=score;
+  localStorage.setItem('drawJumpBest',best);
+ }
+ updateHUD();
 }
 
-burst(target.x,target.y,perfect?45:20,1.5);
-ring(target.x,target.y);
-shake=perfect?12:5;
-
-msg.textContent=perfect
-?'完美落地 ×'+combo+'　+'+points
-:'成功落地　+1';
-
-addPlatform();
-cameraGoal=target.x-W*.30;
-moving=true;
-
-}else{
-dead=true;
-deadY=platforms[current].y;
-deadV=-2;
-msg.textContent='挑战失败，点击重新挑战';
-}
-jump=null;
+function fail(){
+ jump=null;
+ charging=false;
+ $('power').style.display='none';
+ $('result').innerHTML='得分：'+score+'<br>到达第 '+level+' 关<br>最高分：'+best;
+ setMode('over');
 }
 
-function drawEffects(dt){
-for(let i=particles.length-1;i>=0;i--){
-const p=particles[i];
-p.x+=p.vx*dt/16;
-p.y+=p.vy*dt/16;
-p.vy+=.15*dt/16;
-p.life-=dt/850;
+canvas.addEventListener('pointerdown',e=>{
+ if(mode!=='game'||jump)return;
+ e.preventDefault();
+ charging=true;
+ charge=0;
+ $('power').style.display='block';
+});
 
-if(p.life<=0){particles.splice(i,1);continue}
-ctx.globalAlpha=p.life;
-ctx.fillStyle=p.color;
-ctx.beginPath();
-ctx.arc(p.x-camera,p.y,p.size*p.life,0,Math.PI*2);
-ctx.fill();
+addEventListener('pointerup',()=>{
+ if(!charging)return;
+ charging=false;
+ launch();
+});
+
+addEventListener('pointercancel',()=>{
+ charging=false;
+ $('power').style.display='none';
+});
+
+function update(dt){
+ if(mode!=='game')return;
+ if(charging){
+  charge=Math.min(1,charge+dt*.75);
+  $('fill').style.width=(charge*100)+'%';
+ }
+ for(const p of platforms){
+  p.phase+=dt*2;
+  if(p.type==='moving'){
+   p.x=p.baseX+Math.sin(now*1.8+p.phase)*18;
+  }
+ }
+ const standing=platforms[current];
+ if(standing.type==='fragile'&&!jump){
+  standing.timer+=dt;
+  if(standing.timer>2.3){
+   standing.gone=true;
+   fail();
+   return;
+  }
+ }
+ if(jump){
+  jump.t=Math.min(1,jump.t+dt/jump.duration);
+  const t=jump.t;
+  player.x=jump.sx+(jump.ex-jump.sx)*t;
+  player.y=jump.sy+(jump.ey-jump.sy)*t;
+  player.z=Math.sin(t*Math.PI)*85;
+  if(t>=1){
+   jump=null;
+   player.z=0;
+   land();
+   if(mode!=='game')return;
+  }
+ }else{
+  player.x=standing.x;
+  player.y=standing.y;
+ }
+ camera.x+=(player.x-camera.x)*Math.min(1,dt*5);
+ camera.y+=(player.y-camera.y)*Math.min(1,dt*5);
+ shake=Math.max(0,shake-dt*20);
 }
 
-for(let i=effects.length-1;i>=0;i--){
-const e=effects[i];
-e.r+=dt*.22;
-e.life-=dt/500;
-if(e.life<=0){effects.splice(i,1);continue}
-ctx.globalAlpha=e.life;
-ctx.strokeStyle='#ffd081';
-ctx.lineWidth=3;
-ctx.beginPath();
-ctx.ellipse(e.x-camera,e.y,e.r,e.r*.42,0,0,Math.PI*2);
-ctx.stroke();
-}
-ctx.globalAlpha=1;
-}
+function background(){
+ const hue=178+((level-1)*23)%130;
+ const g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,`hsl(${hue},55%,85%)`);
+ g.addColorStop(1,`hsl(${hue},40%,68%)`);
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
 
-function loop(t){
-if(mode!=='game')return;
-const dt=Math.min(last?t-last:16,35);
-last=t;
-
-ctx.clearRect(0,0,W,H);
-ctx.save();
-
-if(shake>.1){
-ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
-shake*=.87;
+ ctx.fillStyle='#ffffff18';
+ for(let i=0;i<12;i++){
+  ctx.beginPath();
+  ctx.arc((i*97+30)%W,(i*131+50)%H,25+i%3*12,0,Math.PI*2);
+  ctx.fill();
+ }
 }
 
-for(const p of platforms){
-if(p.x-camera>-120&&p.x-camera<W+120)drawPlatform(p);
+function frame(t){
+ now=t/1000;
+ const dt=Math.min((t-last)/1000||0,.04);
+ last=t;
+ update(dt);
+ ctx.save();
+ if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ background();
+ if(mode==='game'){
+  platforms
+   .filter(p=>p.id>=current-2&&p.id<=current+10)
+   .sort((a,b)=>a.y-b.y)
+   .forEach(drawPlatform);
+  predicted();
+  drawParticles(dt);
+  drawPlayer();
+ }
+ ctx.restore();
+ requestAnimationFrame(frame);
 }
-
-const p=platforms[current];
-
-if(charging){
-charge=Math.min(1,charge+dt/1300);
-const stage=Math.floor(charge*6);
-
-if(stage>crackStage){
-crackStage=stage;
-burst(p.x,p.y,stage*3,1+charge);
-shake=stage*1.5;
-}
-
-ctx.fillStyle=charge>.85?'#ff613c45':'#ffc15b45';
-ctx.beginPath();
-ctx.ellipse(p.x-camera,p.y,20+charge*35,8+charge*15,0,0,Math.PI*2);
-ctx.fill();
-
-cracks(p);
-
-const tremble=(Math.random()-.5)*charge*5;
-drawHero(ctx,p.x-camera+tremble,p.y-8,1.1,0,1-charge*.4);
-
-msg.textContent=charge===1?'能量已满！':`蓄力 ${Math.round(charge*100)}%`;
-
-}else if(jumping&&jump){
-jump.time+=dt;
-const q=Math.min(jump.time/jump.duration,1);
-const arc=Math.sin(q*Math.PI);
-const x=jump.from+(jump.to-jump.from)*q;
-const y=jump.y-10-arc*(85+jump.power*55);
-
-for(let i=3;i>=1;i--){
-drawHero(ctx,x-camera-i*8,y+i*5,1.05,q*Math.PI*2,1,'#738be7',.12);
-}
-
-drawHero(ctx,x-camera,y,1.1,q*Math.PI*2);
-
-if(q>=1)land();
-
-}else if(dead){
-deadV+=.45*dt/16;
-deadY+=deadV*dt/16;
-drawHero(ctx,p.x-camera+55,deadY,1.1,deadY*.025);
-
-}else{
-const squash=landing>0?1-landing*.25:1;
-drawHero(ctx,p.x-camera,p.y-8,1.1,0,squash);
-landing=Math.max(0,landing-dt/180);
-}
-
-drawEffects(dt);
-ctx.restore();
-
-if(moving){
-camera+=(cameraGoal-camera)*.13;
-if(Math.abs(cameraGoal-camera)<1){
-camera=cameraGoal;moving=false;
-}
-}
-
-ctx.fillStyle='#ffffff';
-ctx.fillRect(20,H-38,W-40,12);
-
-ctx.fillStyle=charge>.85?'#ff6747':'#7389ed';
-ctx.fillRect(20,H-38,(W-40)*charge,12);
-
-ctx.fillStyle='#59657e';
-ctx.font='12px system-ui';
-ctx.fillText('蓄力能量',20,H-46);
-
-requestAnimationFrame(loop);
-}
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
