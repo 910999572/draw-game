@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>火柴人绘画测试</title>
+
+<style>
+body {
+    margin: 20px;
+    background: #eef2f7;
+    font-family: sans-serif;
+    text-align: center;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 60vh;
+    background: white;
+    border: 2px solid #333;
+    border-radius: 12px;
+    touch-action: none;
+}
+
+button {
+    margin: 15px;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 8px;
+    background: #4569dd;
+    color: white;
+    font-size: 18px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>画一个火柴人</h2>
+<p id="status">请在白纸上用手指绘画</p>
+
+<canvas id="paper"></canvas>
+
+<button onclick="clearPaper()">清空重画</button>
+<button onclick="finish()">完成</button>
+
+<script>
+
+const canvas = document.getElementById("paper");
+const ctx = canvas.getContext("2d");
+const status = document.getElementById("status");
+
+let drawing = false;
+let count = 0;
+
+function resize() {
+    const rect = canvas.getBoundingClientRect();
+
+    canvas.width = rect.width * window.devicePixelRatio;
+    canvas.height = rect.height * window.devicePixelRatio;
+
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "black";
+}
+
+resize();
+
+function point(event) {
+    const rect = canvas.getBoundingClientRect();
+
+    return {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top
+    };
+}
+
+canvas.addEventListener("pointerdown", function(event) {
+
+    event.preventDefault();
+
+    drawing = true;
+    count++;
+
+    canvas.setPointerCapture(event.pointerId);
+
+    const p = point(event);
+
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + 0.1, p.y + 0.1);
+    ctx.stroke();
+
+    status.textContent = "已识别 " + count + " 笔";
+});
+
+canvas.addEventListener("pointermove", function(event) {
+
+    if (!drawing) return;
+
+    event.preventDefault();
+
+    const p = point(event);
+
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+});
+
+canvas.addEventListener("pointerup", function() {
+    drawing = false;
+});
+
+canvas.addEventListener("pointercancel", function() {
+    drawing = false;
+});
+
+function clearPaper() {
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    count = 0;
+    status.textContent = "请重新绘画";
+}
+
+function finish() {
+
+    if (count > 0) {
+        status.textContent =
+            "绘画成功！共画了 " + count + " 笔";
+    } else {
+        status.textContent =
+            "还没有画，请在白纸上画一笔";
+    }
+}
+
+</script>
+
+</body>
+</html>
