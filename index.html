@@ -907,7 +907,353 @@ x,y+6
 
 g.restore();
 }
+/* 已确认平台整合 V1 */
+const platformPalette = [
+  ['#ff5449','#c93232','#84232a'],
+  ['#2698ee','#1462ba','#103c80'],
+  ['#ffd33f','#d49319','#955919'],
+  ['#42d18c','#258b5f','#17563e'],
+  ['#ff9138','#cb5026','#88321d'],
+  ['#faf5eb','#cbc5b9','#858078'],
+  ['#484b58','#292c37','#171923'],
+  ['#ad6be8','#7545ac','#4a2c76'],
+  ['#35d9d3','#168e9e','#105668'],
+  ['#ff79b7','#c83d85','#882759']
+];
 
+function platformEllipse(x,y,rx,ry,color){
+  g.beginPath();
+  g.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  g.fillStyle=color;
+  g.fill();
+}
+
+function platformBox(x,y,w,d,h,c){
+  const a=[x,y-d];
+  const b=[x+w,y];
+  const f=[x,y+d];
+  const e=[x-w,y];
+
+  polygon([
+    e,f,[x,y+d+h],[x-w,y+h]
+  ],c[2]);
+
+  polygon([
+    f,b,[x+w,y+h],[x,y+d+h]
+  ],c[1]);
+
+  polygon([a,b,f,e],c[0]);
+}
+
+function platformCylinder(x,y,r,h,c){
+  platformEllipse(x,y+h,r,r*.32,c[2]);
+
+  g.fillStyle=c[1];
+  g.fillRect(x-r,y,r*2,h);
+
+  platformEllipse(x,y,r,r*.32,c[0]);
+}
+
+function platformBand(x,y,r,c){
+  g.beginPath();
+  g.ellipse(x,y,r,r*.30,0,0,Math.PI);
+  g.strokeStyle=c;
+  g.lineWidth=3;
+  g.stroke();
+}
+
+const originalPlatformRenderer=renderPlatform;
+
+renderPlatform=function(p){
+
+  if(p.type==='spring'){
+    const [x,y]=screen(px(p),p.y);
+    const w=p.w*.8;
+
+    g.save();
+    g.globalAlpha=p.life;
+
+    platformEllipse(
+      x+4,y+32,w*1.15,15,'#0004'
+    );
+
+    for(let i=0;i<7;i++){
+      const yy=y+25-i*8;
+
+      platformEllipse(
+        x,yy,w,11,'#a85b0b'
+      );
+
+      g.beginPath();
+      g.ellipse(
+        x,yy,w,11,
+        0,0,Math.PI
+      );
+
+      g.strokeStyle='#ffb72b';
+      g.lineWidth=5;
+      g.stroke();
+    }
+
+    platformEllipse(
+      x,y-23,w,11,'#ffe16a'
+    );
+
+    g.restore();
+    return;
+  }
+
+  if(p.type==='reward'){
+    originalPlatformRenderer(p);
+    return;
+  }
+
+  if(p.skin===undefined){
+    p.skin=Math.floor(Math.random()*56);
+  }
+
+  const [x,y]=screen(px(p),p.y);
+  const w=p.w;
+  const k=p.skin;
+  const c=platformPalette[k%10];
+
+  g.save();
+  g.globalAlpha=p.life;
+
+  platformEllipse(
+    x+5,y+40,w*1.08,w*.25,'#0004'
+  );
+
+  /* 第一组：7款基础平台 */
+  if(k<7){
+
+    switch(k){
+
+      case 0:
+        platformBox(x,y,w,w*.45,28,c);
+        break;
+
+      case 1:
+        platformBox(x,y,w,w*.45,35,c);
+        break;
+
+      case 2:
+        for(let i=2;i>=0;i--){
+          platformBox(
+            x,y+i*12,
+            w,w*.45,13,
+            platformPalette[i]
+          );
+        }
+        break;
+
+      case 3:
+        platformCylinder(x,y,w,28,c);
+        break;
+
+      case 4:
+        platformCylinder(x,y,w,38,c);
+        break;
+
+      case 5:
+        platformBox(
+          x,y+3,w*.90,w*.40,25,c
+        );
+
+        platformBox(
+          x,y-3,w,w*.45,10,c
+        );
+        break;
+
+      case 6:
+        platformCylinder(x,y,w,34,c);
+        break;
+    }
+
+  }
+
+  /* 第二组：三层同尺寸方块 */
+  else if(k<17){
+
+    for(let i=2;i>=0;i--){
+
+      platformBox(
+        x,y+i*12,
+        w,w*.45,13,
+        platformPalette[(k+i)%10]
+      );
+    }
+
+  }
+
+  /* 第三组：纯色礼盒 */
+  else if(k<27){
+
+    platformBox(
+      x,y+5,
+      w*.88,w*.40,30,c
+    );
+
+    platformBox(
+      x,y-3,
+      w,w*.45,10,c
+    );
+
+  }
+
+  /* 第四组：外卖咖啡杯 */
+  else if(k<36){
+
+    const r=w*.95;
+
+    polygon([
+      [x-r*.92,y+5],
+      [x+r*.92,y+5],
+      [x+r*.73,y+36],
+      [x-r*.73,y+36]
+    ],c[1]);
+
+    platformEllipse(
+      x,y+36,
+      r*.73,r*.23,c[2]
+    );
+
+    platformCylinder(
+      x,y-3,r,10,
+      platformPalette[5]
+    );
+
+    platformEllipse(
+      x,y-5,
+      r*.91,r*.28,c[0]
+    );
+
+    platformEllipse(
+      x+r*.53,y-10,
+      5,2,c[2]
+    );
+
+  }
+
+  /* 第五组：花纹圆柱 */
+  else if(k<46){
+
+    platformCylinder(x,y,w,36,c);
+
+    const pattern=(k-36)%5;
+
+    if(pattern===0){
+
+      for(let i=-2;i<=2;i++){
+
+        for(let j=0;j<2;j++){
+
+          platformEllipse(
+            x+i*w*.35,
+            y+10+j*13,
+            3,3,'#ffffffbb'
+          );
+        }
+      }
+
+    }else if(pattern===1){
+
+      for(let i=0;i<3;i++){
+
+        platformBand(
+          x,y+8+i*9,
+          w-3,'#ffffffaa'
+        );
+      }
+
+    }else if(pattern===2){
+
+      g.fillStyle='#ffffffcc';
+      g.font='bold 18px sans-serif';
+      g.textAlign='center';
+      g.fillText('★',x,y+25);
+
+    }else if(pattern===3){
+
+      for(let j=0;j<2;j++){
+
+        g.beginPath();
+
+        for(let i=-20;i<=20;i++){
+
+          const xx=x+i*w/22;
+
+          const yy=y+12+j*13+
+            Math.sin(i*.5)*4;
+
+          if(i===-20){
+            g.moveTo(xx,yy);
+          }else{
+            g.lineTo(xx,yy);
+          }
+        }
+
+        g.strokeStyle='#ffffffcc';
+        g.lineWidth=2;
+        g.stroke();
+      }
+
+    }else{
+
+      for(let i=-3;i<=3;i++){
+
+        g.fillStyle='#ffffff77';
+
+        g.fillRect(
+          x+i*w/4,y+5,2,30
+        );
+      }
+
+      platformBand(
+        x,y+15,w,'#ffffff99'
+      );
+
+      platformBand(
+        x,y+27,w,'#ffffff99'
+      );
+    }
+
+  }
+
+  /* 第六组：封顶金属油桶 */
+  else{
+
+    const r=w*.95;
+
+    platformCylinder(x,y,r,40,c);
+
+    for(let i=0;i<3;i++){
+
+      platformBand(
+        x,y+10+i*11,
+        r,c[2]
+      );
+
+      platformBand(
+        x,y+8+i*11,
+        r-1,c[0]
+      );
+    }
+
+    platformEllipse(
+      x,y-1,
+      r-2,r*.30,c[0]
+    );
+
+    platformEllipse(
+      x-r*.15,y-3,
+      r*.55,r*.13,
+      '#ffffff33'
+    );
+  }
+
+  g.restore();
+};
 function character(){
 
 const [x,y]=screen(
