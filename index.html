@@ -1,32 +1,159 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>元素跳一跳 V4</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>元素跳一跳 V4.1</title>
+
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#10131c;color:white;font-family:system-ui;overflow:hidden;touch-action:none}
-button{border:0;border-radius:10px;padding:11px 18px;background:#596be8;color:white;font-size:15px;cursor:pointer}
-.panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#151927}
-.hidden{display:none!important}
-h1,h2,p{margin:5px}
-#game{width:100vw;height:100dvh;display:block}
-#draw{width:300px;height:300px;background:white;border-radius:12px;touch-action:none}
-.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-#hud{position:absolute;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;font-size:15px}
-#hint{position:absolute;bottom:28px;width:100%;text-align:center;color:#c3c9e2;pointer-events:none}
-#power{position:absolute;bottom:65px;left:20%;width:60%;height:9px;background:#ffffff22;border-radius:8px;overflow:hidden}
-#fill{height:100%;width:0;background:#77efca}
-#slots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:min(90%,400px)}
-.slot{background:#252b3c;padding:10px;border-radius:12px;display:flex;flex-direction:column;gap:8px;align-items:center}
-.slot canvas{width:110px;height:110px;background:white;border-radius:8px}
-.slot button{font-size:13px;padding:8px}
-small{color:#aeb7d5}
+*{
+box-sizing:border-box;
+-webkit-tap-highlight-color:transparent;
+}
+
+body{
+margin:0;
+background:#10131c;
+color:white;
+font-family:system-ui,sans-serif;
+overflow:hidden;
+touch-action:none;
+user-select:none;
+}
+
+button{
+border:0;
+border-radius:12px;
+padding:12px 20px;
+background:#596be8;
+color:white;
+font-size:15px;
+cursor:pointer;
+}
+
+button:active{
+transform:scale(.96);
+}
+
+.panel{
+position:absolute;
+inset:0;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:14px;
+background:#151927;
+overflow:auto;
+padding:20px;
+}
+
+.hidden{
+display:none!important;
+}
+
+h1,h2,p{
+margin:5px;
+}
+
+#game{
+width:100vw;
+height:100dvh;
+display:block;
+touch-action:none;
+}
+
+#draw{
+width:300px;
+height:300px;
+max-width:90vw;
+background:white;
+border-radius:12px;
+touch-action:none;
+}
+
+.tools{
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+justify-content:center;
+}
+
+#hud{
+position:absolute;
+top:15px;
+left:15px;
+right:15px;
+display:flex;
+justify-content:space-between;
+pointer-events:none;
+font-size:14px;
+}
+
+#hint{
+position:absolute;
+bottom:28px;
+width:100%;
+text-align:center;
+color:#c3c9e2;
+pointer-events:none;
+font-size:14px;
+}
+
+#power{
+position:absolute;
+bottom:65px;
+left:20%;
+width:60%;
+height:9px;
+background:#ffffff22;
+border-radius:8px;
+overflow:hidden;
+}
+
+#fill{
+height:100%;
+width:0;
+background:#77efca;
+}
+
+#slots{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+width:min(90%,400px);
+}
+
+.slot{
+background:#252b3c;
+padding:10px;
+border-radius:12px;
+display:flex;
+flex-direction:column;
+gap:8px;
+align-items:center;
+}
+
+.slot canvas{
+width:100px;
+height:100px;
+background:white;
+border-radius:8px;
+}
+
+.slot button{
+font-size:13px;
+padding:8px;
+}
+
+small{
+color:#aeb7d5;
+}
 </style>
 </head>
+
 <body>
+
 <canvas id="game" class="hidden"></canvas>
 
 <div id="hud" class="hidden">
@@ -34,370 +161,1201 @@ small{color:#aeb7d5}
 <span id="coins">金币 0</span>
 <span id="level">第1关</span>
 </div>
-<div id="power" class="hidden"><div id="fill"></div></div>
-<div id="hint" class="hidden">按住蓄力，松手跳跃</div>
+
+<div id="power" class="hidden">
+<div id="fill"></div>
+</div>
+
+<div id="hint" class="hidden">
+按住蓄力，松手跳跃
+</div>
 
 <div id="menu" class="panel">
 <h1>元素跳一跳</h1>
 <p>画出自己的小人，开始冒险</p>
-<button onclick="openDraw()">绘制新角色</button>
-<button onclick="openSlots()">我的小人</button>
+
+<button onclick="openDraw()">
+绘制新角色
+</button>
+
+<button onclick="openSlots()">
+我的小人
+</button>
+
 <small id="best"></small>
+<small>V4.1</small>
 </div>
 
 <div id="drawing" class="panel hidden">
 <h2>绘制你的小人</h2>
-<canvas id="draw" width="300" height="300"></canvas>
+
+<canvas id="draw"
+width="300"
+height="300">
+</canvas>
+
 <div class="tools">
 <button onclick="undo()">撤销</button>
 <button onclick="clearDraw()">重画</button>
 <button onclick="saveCharacter()">保存</button>
 </div>
+
 <div class="tools">
 <button onclick="startGame()">直接开始</button>
 <button onclick="showMenu()">返回</button>
 </div>
+
 <small>请尽量将小人画在画布中央</small>
 </div>
 
 <div id="library" class="panel hidden">
 <h2>我的小人 <span id="count"></span></h2>
+
 <div id="slots"></div>
+
 <button onclick="showMenu()">返回</button>
 </div>
 
 <div id="over" class="panel hidden">
 <h1>游戏结束</h1>
+
 <h2 id="result"></h2>
-<button onclick="startGame()">再来一次</button>
-<button onclick="showMenu()">返回首页</button>
+
+<button onclick="startGame()">
+再来一次
+</button>
+
+<button onclick="showMenu()">
+返回首页
+</button>
 </div>
 
 <script>
-const $=id=>document.getElementById(id);
-const game=$('game'),g=game.getContext('2d');
-const draw=$('draw'),d=draw.getContext('2d');
 
-let data=JSON.parse(localStorage.getItem('elementJumpV4')||'{}');
-data.coins=data.coins||0;
-data.best=data.best||0;
-data.slots=data.slots||[null,null,null,null,null];
+const $=id=>document.getElementById(id);
+
+const game=$('game');
+const g=game.getContext('2d');
+
+const draw=$('draw');
+const d=draw.getContext('2d');
+
+let data={
+coins:0,
+best:0,
+slots:[null,null,null,null,null]
+};
+
+try{
+const saved=JSON.parse(
+localStorage.getItem('elementJumpV4')||'{}'
+);
+
+data.coins=Number(saved.coins)||0;
+data.best=Number(saved.best)||0;
+
+if(Array.isArray(saved.slots)){
+data.slots=Array.from(
+{length:5},
+(_,i)=>saved.slots[i]||null
+);
+}
+}catch(e){}
 
 function persist(){
-localStorage.setItem('elementJumpV4',JSON.stringify(data));
+try{
+localStorage.setItem(
+'elementJumpV4',
+JSON.stringify(data)
+);
+}catch(e){}
 }
-function show(id){
-['menu','drawing','library','over'].forEach(x=>$(x).classList.add('hidden'));
-if(id)$(id).classList.remove('hidden');
-}
-function showMenu(){
-playing=false;
-show('menu');
-game.classList.add('hidden');
-['hud','power','hint'].forEach(x=>$(x).classList.add('hidden'));
-$('best').textContent='最高分：'+data.best+'　金币：'+data.coins;
-}
-showMenu();
 
-let strokes=[],current=null,selected=null;
+let strokes=[];
+let current=null;
+let selected=null;
+
+let W=0;
+let H=0;
+let DPR=1;
+
+let playing=false;
+let platforms=[];
+let player=null;
+
+let index=0;
+let score=0;
+let level=1;
+let combo=0;
+
+let charge=0;
+let holding=false;
+let activePointer=null;
+
+let camera={x:0,y:0};
+let last=0;
+
+let messageTimer=null;
+let endTimer=null;
+
+function show(id){
+
+['menu','drawing','library','over']
+.forEach(x=>{
+$(x).classList.add('hidden');
+});
+
+if(id){
+$(id).classList.remove('hidden');
+}
+}
+
+function showMenu(){
+
+playing=false;
+holding=false;
+activePointer=null;
+
+clearTimeout(messageTimer);
+clearTimeout(endTimer);
+
+show('menu');
+
+game.classList.add('hidden');
+
+['hud','power','hint'].forEach(x=>{
+$(x).classList.add('hidden');
+});
+
+$('best').textContent=
+'最高分：'+data.best+
+'　金币：'+data.coins;
+}
+
+function cloneStrokes(s){
+return JSON.parse(JSON.stringify(s));
+}
 
 function openDraw(slot=null){
+
 selected=slot;
-strokes=slot===null?[]:JSON.parse(JSON.stringify(data.slots[slot].strokes));
+
+strokes=
+slot===null
+?[]
+:cloneStrokes(data.slots[slot].strokes);
+
 renderDraw();
+
 show('drawing');
 }
+
 function renderDraw(){
+
 d.clearRect(0,0,300,300);
-d.strokeStyle='#111';
+
+d.strokeStyle='#111111';
 d.lineWidth=4;
 d.lineCap='round';
 d.lineJoin='round';
-for(const s of strokes){
+
+strokes.forEach(s=>{
+
 d.beginPath();
-s.forEach((p,i)=>i?d.lineTo(p[0],p[1]):d.moveTo(p[0],p[1]));
-if(s.length===1)d.lineTo(s[0][0]+.1,s[0][1]);
+
+s.forEach((p,i)=>{
+
+if(i===0){
+d.moveTo(p[0],p[1]);
+}else{
+d.lineTo(p[0],p[1]);
+}
+
+});
+
+if(s.length===1){
+d.lineTo(s[0][0]+0.1,s[0][1]);
+}
+
 d.stroke();
+});
 }
-}
-function pos(e){
+
+function getPos(e){
+
 const r=draw.getBoundingClientRect();
-return [(e.clientX-r.left)*300/r.width,(e.clientY-r.top)*300/r.height];
+
+return [
+(e.clientX-r.left)*300/r.width,
+(e.clientY-r.top)*300/r.height
+];
 }
+
 draw.addEventListener('pointerdown',e=>{
+
 e.preventDefault();
+
 draw.setPointerCapture(e.pointerId);
-current=[pos(e)];
+
+current=[getPos(e)];
+
 strokes.push(current);
+
 renderDraw();
 });
+
 draw.addEventListener('pointermove',e=>{
+
 if(!current)return;
-current.push(pos(e));
+
+current.push(getPos(e));
+
 renderDraw();
 });
-draw.addEventListener('pointerup',()=>current=null);
-draw.addEventListener('pointercancel',()=>current=null);
-function undo(){strokes.pop();renderDraw()}
-function clearDraw(){strokes=[];renderDraw()}
+
+draw.addEventListener('pointerup',()=>{
+current=null;
+});
+
+draw.addEventListener('pointercancel',()=>{
+current=null;
+});
+
+function undo(){
+strokes.pop();
+renderDraw();
+}
+
+function clearDraw(){
+strokes=[];
+renderDraw();
+}
 
 function saveCharacter(){
-if(!strokes.length){alert('请先画一个小人');return}
-let slot=selected;
-if(slot===null)slot=data.slots.findIndex(s=>!s);
-if(slot<0){
-openSlots();
-alert('5个存档已满，请删除不需要的小人后再保存。');
+
+if(!strokes.length){
+
+alert('请先画一个小人');
+
 return;
 }
-const name=prompt('给小人起个名字',data.slots[slot]?.name||'小人'+(slot+1));
+
+let slot=selected;
+
+if(slot===null){
+
+slot=data.slots.findIndex(s=>!s);
+}
+
+if(slot<0){
+
+alert('5个存档已满，请先删除一个不需要的小人。');
+
+openSlots();
+
+return;
+}
+
+const old=data.slots[slot];
+
+const name=prompt(
+'给你的小人起个名字',
+old?.name||'小人'+(slot+1)
+);
+
 if(name===null)return;
-data.slots[slot]={name:name||'小人'+(slot+1),strokes:JSON.parse(JSON.stringify(strokes))};
+
+data.slots[slot]={
+
+name:name.trim()||'小人'+(slot+1),
+
+strokes:cloneStrokes(strokes)
+};
+
 selected=slot;
+
 persist();
+
 openSlots();
 }
 
 function openSlots(){
+
 show('library');
-$('count').textContent=data.slots.filter(Boolean).length+'/5';
+
+$('count').textContent=
+data.slots.filter(Boolean).length+'/5';
+
 $('slots').innerHTML='';
+
 data.slots.forEach((s,i)=>{
+
 const box=document.createElement('div');
+
 box.className='slot';
+
 if(!s){
-box.innerHTML='<b>空存档 '+(i+1)+'</b>';
+
+const label=document.createElement('b');
+
+label.textContent='空存档 '+(i+1);
+
+box.appendChild(label);
+
 const b=document.createElement('button');
+
 b.textContent='绘制';
+
 b.onclick=()=>openDraw();
+
 box.appendChild(b);
+
 }else{
+
 const c=document.createElement('canvas');
-c.width=c.height=150;
+
+c.width=150;
+c.height=150;
+
 const ctx=c.getContext('2d');
+
 ctx.strokeStyle='#111';
 ctx.lineWidth=3;
 ctx.lineCap='round';
+ctx.lineJoin='round';
+
 s.strokes.forEach(st=>{
+
 ctx.beginPath();
-st.forEach((p,j)=>j?ctx.lineTo(p[0]/2,p[1]/2):ctx.moveTo(p[0]/2,p[1]/2));
-if(st.length===1)ctx.lineTo(st[0][0]/2+.1,st[0][1]/2);
+
+st.forEach((p,j)=>{
+
+if(j===0){
+ctx.moveTo(p[0]/2,p[1]/2);
+}else{
+ctx.lineTo(p[0]/2,p[1]/2);
+}
+
+});
+
+if(st.length===1){
+ctx.lineTo(
+st[0][0]/2+0.1,
+st[0][1]/2
+);
+}
+
 ctx.stroke();
 });
+
 box.appendChild(c);
+
 const label=document.createElement('b');
+
 label.textContent=s.name;
+
 box.appendChild(label);
+
 const row=document.createElement('div');
+
 row.className='tools';
-[['使用',()=>{strokes=JSON.parse(JSON.stringify(s.strokes));startGame()}],
+
+const actions=[
+
+['使用',()=>{
+
+strokes=cloneStrokes(s.strokes);
+
+selected=i;
+
+startGame();
+
+}],
+
 ['编辑',()=>openDraw(i)],
-['删除',()=>{if(confirm('确定删除这个小人？')){data.slots[i]=null;persist();openSlots()}}]]
-.forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;row.appendChild(b)});
+
+['删除',()=>{
+
+if(confirm('确定删除这个小人？')){
+
+data.slots[i]=null;
+
+persist();
+
+openSlots();
+}
+
+}]
+
+];
+
+actions.forEach(([t,fn])=>{
+
+const b=document.createElement('button');
+
+b.textContent=t;
+
+b.onclick=fn;
+
+row.appendChild(b);
+});
+
 box.appendChild(row);
 }
+
 $('slots').appendChild(box);
 });
 }
 
-let W,H,DPR,playing=false,platforms=[],player=null;
-let index=0,score=0,level=1,combo=0,charge=0,holding=false;
-let camera={x:0,y:0},last=0,dir=1;
-
 function resize(){
-DPR=devicePixelRatio||1;
-W=innerWidth;H=innerHeight;
-game.width=W*DPR;game.height=H*DPR;
+
+DPR=window.devicePixelRatio||1;
+
+W=window.innerWidth;
+H=window.innerHeight;
+
+game.width=W*DPR;
+game.height=H*DPR;
+
 g.setTransform(DPR,0,0,DPR,0,0);
 }
+
 window.addEventListener('resize',resize);
+
 resize();
 
 function newPlatform(prev,n){
+
 let type='normal';
+
 const r=Math.random();
-if(n>10&&r<.13)type='fragile';
-else if(n>7&&r<.27)type='moving';
-else if(n>12&&r<.36)type='spring';
-else if(n%7===0)type='reward';
-else if(r<.5)type='round';
-const gap=Math.min(125+Math.random()*30+n*1.5,200);
-dir=Math.random()<.5?-1:1;
+
+if(n>10&&r<0.13){
+
+type='fragile';
+
+}else if(n>7&&r<0.27){
+
+type='moving';
+
+}else if(n>12&&r<0.36){
+
+type='spring';
+
+}else if(n%7===0){
+
+type='reward';
+
+}else if(r<0.50){
+
+type='round';
+}
+
+const gap=Math.min(
+125+Math.random()*30+n*1.5,
+195
+);
+
+let direction=Math.random()<0.5?-1:1;
+
+if(prev.x>180)direction=-1;
+if(prev.x<-180)direction=1;
+
 return {
-x:prev.x+dir*gap*.9,
-y:prev.y-gap*.55,
-w:Math.max(38,64-n*.5),
-type,
-phase:Math.random()*6.28,
+
+x:prev.x+direction*gap*0.9,
+
+y:prev.y-gap*0.55,
+
+w:Math.max(40,64-n*0.5),
+
+type:type,
+
+phase:Math.random()*Math.PI*2,
+
 offset:0,
-life:1
+
+life:1,
+
+breaking:false
 };
 }
-function px(p){return p.x+(p.offset||0)}
+
+function px(p){
+
+return p.x+(p.offset||0);
+}
+
 function startGame(){
-if(!strokes.length){openDraw();return}
+
+if(!strokes.length){
+
+openDraw();
+
+return;
+}
+
+clearTimeout(messageTimer);
+clearTimeout(endTimer);
+
 resize();
+
 show(null);
+
 game.classList.remove('hidden');
-['hud','power','hint'].forEach(x=>$(x).classList.remove('hidden'));
-score=0;index=0;level=1;combo=0;charge=0;holding=false;
-platforms=[{x:0,y:0,w:68,type:'normal',offset:0,life:1}];
-for(let i=1;i<10;i++)platforms.push(newPlatform(platforms[i-1],i));
-player={x:0,y:0,z:0,jump:null,dead:false};
+
+['hud','power','hint'].forEach(x=>{
+
+$(x).classList.remove('hidden');
+});
+
+$('hint').textContent=
+'按住蓄力，松手跳跃';
+
+$('fill').style.width='0%';
+
+score=0;
+index=0;
+level=1;
+combo=0;
+
+charge=0;
+holding=false;
+activePointer=null;
+
+platforms=[{
+
+x:0,
+y:0,
+w:68,
+type:'normal',
+offset:0,
+life:1,
+breaking:false
+}];
+
+for(let i=1;i<10;i++){
+
+platforms.push(
+newPlatform(platforms[i-1],i)
+);
+}
+
+player={
+
+x:0,
+y:0,
+z:0,
+jump:null,
+dead:false
+};
+
 camera={x:0,y:0};
+
 playing=true;
+
 updateHUD();
 }
+
 function updateHUD(){
-$('score').textContent='得分 '+score+'　连击 '+combo;
-$('coins').textContent='金币 '+data.coins;
-$('level').textContent='第'+level+'关';
+
+$('score').textContent=
+'得分 '+score+' 连击 '+combo;
+
+$('coins').textContent=
+'金币 '+data.coins;
+
+$('level').textContent=
+'第'+level+'关';
 }
+
 function screen(x,y,z=0){
-return [W/2+x-camera.x,H*.64+y-camera.y-z];
+
+return [
+
+W/2+x-camera.x,
+
+H*0.64+y-camera.y-z
+];
 }
 
 function polygon(points,color){
-g.fillStyle=color;g.beginPath();
-points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));
-g.closePath();g.fill();
+
+g.fillStyle=color;
+
+g.beginPath();
+
+points.forEach((p,i)=>{
+
+if(i===0){
+
+g.moveTo(p[0],p[1]);
+
+}else{
+
+g.lineTo(p[0],p[1]);
 }
-function platform(p){
+
+});
+
+g.closePath();
+
+g.fill();
+}
+
+function renderPlatform(p){
+
 const [x,y]=screen(px(p),p.y);
-const w=p.w,h=15;
-g.save();g.globalAlpha=p.life;
-const colors={normal:['#7786a9','#53617f','#39465f'],round:['#9a86c4','#75629c','#554476'],moving:['#52c9d0','#338b9c','#286575'],fragile:['#d9b879','#ad8451','#795c38'],spring:['#72d59b','#438e68','#2f684d'],reward:['#f1c75e','#b48a37','#846322']};
+
+const w=p.w;
+const h=15;
+
+const colors={
+
+normal:['#7786a9','#53617f','#39465f'],
+
+round:['#9a86c4','#75629c','#554476'],
+
+moving:['#52c9d0','#338b9c','#286575'],
+
+fragile:['#d9b879','#ad8451','#795c38'],
+
+spring:['#72d59b','#438e68','#2f684d'],
+
+reward:['#f1c75e','#b48a37','#846322']
+
+};
+
 const c=colors[p.type];
-const a=[x,y-h],b=[x+w,y],c1=[x,y+h],d1=[x-w,y];
-polygon([d1,c1,[x,y+h+20],[x-w,y+20]],c[2]);
-polygon([c1,b,[x+w,y+20],[x,y+h+20]],c[1]);
-polygon([a,b,c1,d1],c[0]);
+
+g.save();
+
+g.globalAlpha=p.life;
+
 if(p.type==='round'){
-g.fillStyle=c[0];g.beginPath();g.ellipse(x,y,w,15,0,0,Math.PI*2);g.fill();
+
+g.fillStyle=c[2];
+
+g.beginPath();
+
+g.ellipse(x,y+20,w,15,0,0,Math.PI*2);
+
+g.fill();
+
+g.fillStyle=c[1];
+
+g.fillRect(x-w,y,w*2,20);
+
+g.fillStyle=c[0];
+
+g.beginPath();
+
+g.ellipse(x,y,w,15,0,0,Math.PI*2);
+
+g.fill();
+
+}else{
+
+const a=[x,y-h];
+
+const b=[x+w,y];
+
+const c1=[x,y+h];
+
+const d1=[x-w,y];
+
+polygon([
+
+d1,c1,
+
+[x,y+h+20],
+
+[x-w,y+20]
+
+],c[2]);
+
+polygon([
+
+c1,b,
+
+[x+w,y+20],
+
+[x,y+h+20]
+
+],c[1]);
+
+polygon([a,b,c1,d1],c[0]);
+
 }
+
 if(p.type==='spring'||p.type==='reward'){
-g.fillStyle='#fff8d4';g.font='bold 17px sans-serif';
-g.textAlign='center';g.fillText(p.type==='spring'?'↑':'★',x,y+6);
+
+g.fillStyle='#fff8d4';
+
+g.font='bold 18px sans-serif';
+
+g.textAlign='center';
+
+g.fillText(
+
+p.type==='spring'?'↑':'★',
+
+x,y+6
+);
+
 }
+
 g.restore();
 }
 
 function character(){
-const [x,y]=screen(player.x,player.y,player.z);
-const scale=.27;
-g.fillStyle='#0004';g.beginPath();
-g.ellipse(...screen(player.x,player.y),18*(1-player.z/500),7,0,0,Math.PI*2);g.fill();
-g.save();
-g.translate(x,y-8);
-g.scale(scale,scale);
-g.translate(-150,-150);
-g.strokeStyle='#10131c';g.lineWidth=5;g.lineCap='round';g.lineJoin='round';
-strokes.forEach(s=>{
+
+const [x,y]=screen(
+
+player.x,
+
+player.y,
+
+player.z
+);
+
+const shadowScale=Math.max(
+
+0.35,
+
+1-player.z/350
+);
+
+const shadow=screen(
+
+player.x,
+
+player.y
+);
+
+g.fillStyle='#0005';
+
 g.beginPath();
-s.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));
-if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);
+
+g.ellipse(
+
+shadow[0],
+
+shadow[1],
+
+18*shadowScale,
+
+7*shadowScale,
+
+0,
+
+0,
+
+Math.PI*2
+);
+
+g.fill();
+
+g.save();
+
+g.translate(x,y-8);
+
+g.scale(0.27,0.27);
+
+g.translate(-150,-150);
+
+g.strokeStyle='#10131c';
+
+g.lineWidth=5;
+
+g.lineCap='round';
+
+g.lineJoin='round';
+
+strokes.forEach(s=>{
+
+g.beginPath();
+
+s.forEach((p,i)=>{
+
+if(i===0){
+
+g.moveTo(p[0],p[1]);
+
+}else{
+
+g.lineTo(p[0],p[1]);
+}
+
+});
+
+if(s.length===1){
+
+g.lineTo(
+
+s[0][0]+0.1,
+
+s[0][1]
+);
+}
+
 g.stroke();
 });
+
 g.restore();
 }
 
-function jump(){
-if(!playing||player.jump)return;
+function jump(autoPower=null){
+
+if(!playing||player.jump||player.dead){
+
+return;
+}
+
 const next=platforms[index+1];
-const power=Math.max(.55,Math.min(1.45,charge));
-const distance=130*power;
-const sign=next.x>platforms[index].x?1:-1;
+
+if(!next)return;
+
+const dx=px(next)-player.x;
+
+const dy=next.y-player.y;
+
+const power=
+
+autoPower===null
+
+?Math.max(0.45,Math.min(1.45,charge/0.8))
+
+:autoPower;
+
 player.jump={
+
 t:0,
-duration:.48,
-sx:player.x,sy:player.y,
-tx:player.x+sign*distance*.9,
-ty:player.y-distance*.55,
+
+duration:0.48,
+
+sx:player.x,
+
+sy:player.y,
+
+tx:player.x+dx*power,
+
+ty:player.y+dy*power,
+
 height:85+power*35
+
 };
+
 charge=0;
+
 $('fill').style.width='0%';
 }
+
 game.addEventListener('pointerdown',e=>{
-if(!playing||player.jump)return;
+
+if(!playing||player.jump||player.dead){
+
+return;
+}
+
 e.preventDefault();
-holding=true;charge=0;
-});
-window.addEventListener('pointerup',()=>{
-if(holding){holding=false;jump()}
-});
-window.addEventListener('pointercancel',()=>{holding=false;charge=0});
-window.addEventListener('keydown',e=>{
-if(e.code==='Space'&&!e.repeat){e.preventDefault();holding=true;charge=0}
-});
-window.addEventListener('keyup',e=>{
-if(e.code==='Space'&&holding){holding=false;jump()}
+
+holding=true;
+
+activePointer=e.pointerId;
+
+charge=0;
 });
 
+window.addEventListener('pointerup',e=>{
+
+if(
+
+holding&&
+
+e.pointerId===activePointer
+
+){
+
+holding=false;
+
+activePointer=null;
+
+jump();
+}
+});
+
+window.addEventListener('pointercancel',e=>{
+
+if(e.pointerId===activePointer){
+
+holding=false;
+
+activePointer=null;
+
+charge=0;
+
+$('fill').style.width='0%';
+}
+});
+
+window.addEventListener('keydown',e=>{
+
+if(e.code==='Space'&&!e.repeat){
+
+e.preventDefault();
+
+if(playing&&!player.jump&&!player.dead){
+
+holding=true;
+
+charge=0;
+}
+}
+});
+
+window.addEventListener('keyup',e=>{
+
+if(e.code==='Space'&&holding){
+
+holding=false;
+
+jump();
+}
+});
+
+function temporaryMessage(text){
+
+$('hint').textContent=text;
+
+clearTimeout(messageTimer);
+
+messageTimer=setTimeout(()=>{
+
+$('hint').textContent=
+
+'按住蓄力，松手跳跃';
+
+},900);
+}
+
 function land(){
+
 const p=platforms[index+1];
+
 const dx=Math.abs(player.x-px(p));
+
 const dy=Math.abs(player.y-p.y);
+
 if(dx<p.w&&dy<19){
+
 const perfect=dx<15&&dy<9;
+
 combo=perfect?combo+1:0;
+
 score+=perfect?2:1;
+
 index++;
+
 level=Math.floor(index/10)+1;
+
 data.coins+=p.type==='reward'?25:5;
-if(index%10===0)data.coins+=100;
-if(score>data.best)data.best=score;
+
+if(index%10===0){
+
+data.coins+=100;
+
+temporaryMessage('通关奖励 +100金币');
+}
+
+if(score>data.best){
+
+data.best=score;
+}
+
 persist();
+
 updateHUD();
-if(p.type==='fragile')p.breaking=true;
-if(p.type==='spring'){$('hint').textContent='弹簧平台！';setTimeout(()=>{$('hint').textContent='按住蓄力，松手跳跃'},800)}
-platforms.push(newPlatform(platforms[platforms.length-1],index+9));
-}else{
-player.dead=true;
+
+if(p.type==='fragile'){
+
+p.breaking=true;
+
+temporaryMessage('平台正在破碎！');
+}
+
+platforms.push(
+
+newPlatform(
+
+platforms[platforms.length-1],
+
+index+9
+
+)
+);
+
+if(p.type==='spring'){
+
+temporaryMessage('弹簧平台！自动弹跳');
+
 setTimeout(()=>{
+
+if(playing&&!player.dead){
+
+jump(1);
+}
+
+},180);
+}
+
+}else{
+
+player.dead=true;
+
+endTimer=setTimeout(()=>{
+
 if(!playing)return;
+
 playing=false;
-$('result').textContent='得分：'+score+'　最高分：'+data.best;
+
+$('result').textContent=
+
+'得分：'+score+
+
+'　最高分：'+data.best;
+
 show('over');
+
 game.classList.add('hidden');
-['hud','power','hint'].forEach(x=>$(x).classList.add('hidden'));
-},450);
+
+['hud','power','hint'].forEach(x=>{
+
+$(x).classList.add('hidden');
+
+});
+
+},500);
 }
 }
 
 function frame(t){
-const dt=Math.min((t-last)/1000||0,.04);
+
+const dt=Math.min(
+
+(t-last)/1000||0,
+
+0.04
+
+);
+
 last=t;
+
 if(playing){
+
 if(holding){
-charge=Math.min(1.45,charge+dt*.9);
-$('fill').style.width=(charge/1.45*100)+'%';
+
+charge=Math.min(
+
+1.45,
+
+charge+dt*0.9
+
+);
+
+$('fill').style.width=
+
+(charge/1.45*100)+'%';
 }
+
 platforms.forEach((p,i)=>{
-if(p.type==='moving'&&i>index)p.offset=Math.sin(t/650+p.phase)*20;
-if(p.breaking)p.life=Math.max(0,p.life-dt*1.5);
+
+if(p.type==='moving'&&i>index){
+
+p.offset=
+
+Math.sin(t/650+p.phase)*20;
+}
+
+if(p.breaking){
+
+p.life=Math.max(
+
+0,
+
+p.life-dt*1.5
+
+);
+}
+
 });
+
 if(player.jump){
+
 const j=player.jump;
-j.t=Math.min(1,j.t+dt/j.duration);
-player.x=j.sx+(j.tx-j.sx)*j.t;
-player.y=j.sy+(j.ty-j.sy)*j.t;
-player.z=Math.sin(Math.PI*j.t)*j.height;
+
+j.t=Math.min(
+
+1,
+
+j.t+dt/j.duration
+
+);
+
+player.x=
+
+j.sx+(j.tx-j.sx)*j.t;
+
+player.y=
+
+j.sy+(j.ty-j.sy)*j.t;
+
+player.z=
+
+Math.sin(Math.PI*j.t)*j.height;
+
 if(j.t===1){
-player.jump=null;player.z=0;land();
+
+player.jump=null;
+
+player.z=0;
+
+land();
 }
+
 }
-if(player.dead)player.z-=dt*350;
-camera.x+=(player.x-camera.x)*.08;
-camera.y+=(player.y-camera.y)*.08;
+
+if(player.dead){
+
+player.z-=dt*350;
+}
+
+camera.x+=(player.x-camera.x)*0.08;
+
+camera.y+=(player.y-camera.y)*0.08;
+
 g.clearRect(0,0,W,H);
-g.fillStyle='#10131c';g.fillRect(0,0,W,H);
-platforms.forEach(p=>platform(p));
+
+g.fillStyle='#10131c';
+
+g.fillRect(0,0,W,H);
+
+platforms.forEach(p=>{
+
+renderPlatform(p);
+});
+
 character();
 }
+
 requestAnimationFrame(frame);
 }
+
+showMenu();
+
 requestAnimationFrame(frame);
+
 </script>
+
 </body>
 </html>
