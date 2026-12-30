@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>画中跃 V15.5</title>
+<title>画～跳 V16.8</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation;
 -webkit-user-select:none;user-select:none;
@@ -64,12 +64,14 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <div id="app">
 <div id="home" class="page">
 <div class="homeContent">
-<h1>画中跃</h1>
-<div class="sub">一笔入画 · 一跃登云</div>
-<button class="mainBtn" onclick="openDraw()">绘制小人</button>
-<button class="mainBtn secondary" onclick="openSlots()">我的小人</button>
-<button class="mainBtn" onclick="quickStart()">开始游戏</button>
-<div class="version">INK JUMP · V15.5</div>
+<h1 id="gameTitle">画～跳</h1>
+<div class="sub" id="gameSub">画一画 · 跳一跳</div>
+<button class="smallBtn" onclick="toggleLang()" id="langBtn">日本語</button>
+<button class="mainBtn" onclick="openDraw()" id="btnDraw">绘制小人</button>
+<button class="mainBtn secondary" onclick="openSlots()" id="btnSlots">我的小人</button>
+<button class="mainBtn" onclick="quickStart()" id="btnStart">开始游戏</button>
+<button class="mainBtn secondary" onclick="openShop()" id="btnShop">积分商店</button>
+<div class="version">INK JUMP · V16.8</div>
 </div>
 </div>
 <div id="drawPage" class="page">
@@ -94,6 +96,10 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 </div>
 <div class="hint">最多保存 5 个小人</div>
 <div id="slotList"></div>
+</div>
+<div id="shopPage" class="page" style="display:none;background:#eee5ce;padding:24px 20px">
+<div class="topbar"><button class="smallBtn" onclick="showHome()">返回</button><h2>积分商店</h2><span id="coinText"></span></div>
+<div id="brushList"></div>
 </div>
 <div id="gamePage" class="page">
 <canvas id="game" width="720" height="1000"></canvas>
@@ -138,7 +144,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const clone=s=>JSON.parse(JSON.stringify(s));
-let data={slots:[null,null,null,null,null],current:null,selected:0,best:0};
+let data={slots:[null,null,null,null,null],current:null,selected:0,best:0,coins:0,brushes:['ink'],brush:'ink'};
 try{
 const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
 if(old){
@@ -146,6 +152,9 @@ if(Array.isArray(old.slots))data.slots=old.slots.slice(0,5);
 if(old.current)data.current=old.current;
 if(Number.isInteger(old.selected))data.selected=old.selected;
 if(Number.isFinite(old.best))data.best=old.best;
+if(Number.isFinite(old.coins))data.coins=old.coins;
+if(Array.isArray(old.brushes))data.brushes=old.brushes;
+if(old.brush)data.brush=old.brush;
 }
 }catch(e){}
 while(data.slots.length<5)data.slots.push(null);
@@ -176,7 +185,7 @@ let strokes=[];
 let drawing=false;
 let drawingId=null;
 function showPage(id){
-['home','drawPage','slotsPage','gamePage'].forEach(p=>{
+['home','drawPage','slotsPage','gamePage','shopPage'].forEach(p=>{
 $(p).style.display=p===id?(id==='home'?'flex':'block'):'none';
 });
 }
@@ -216,7 +225,7 @@ const c=drawingCanvas;
 dc.clearRect(0,0,c.width,c.height);
 dc.fillStyle='#faf6e9';
 dc.fillRect(0,0,c.width,c.height);
-dc.strokeStyle='#253030';
+dc.strokeStyle=brushColor();
 dc.lineWidth=7;
 dc.lineCap='round';
 dc.lineJoin='round';
@@ -284,7 +293,7 @@ g.translate(w/2,h/2);
 g.scale(scale,scale);
 g.translate(-(b.minX+b.maxX)/2,-(b.minY+b.maxY)/2);
 g.lineCap='round';g.lineJoin='round';
-g.strokeStyle='#222c2c';
+g.strokeStyle=brushColor();
 g.lineWidth=6/scale;
 b.s.forEach(l=>{
 g.beginPath();
@@ -336,6 +345,57 @@ el.appendChild(buttons);
 list.appendChild(el);
 }
 }
+const BRUSHES=[
+{id:'ink',name:'墨笔',price:0,color:'#253030'},
+{id:'red',name:'朱砂笔',price:50,color:'#C41E3A'},
+{id:'blue',name:'青花笔',price:50,color:'#1E5AA8'},
+{id:'green',name:'翡翠笔',price:80,color:'#009B48'},
+{id:'purple',name:'紫檀笔',price:120,color:'#7B2D8E'},
+{id:'gold',name:'金笔',price:300,color:'#D4A017'},
+{id:'rainbow',name:'彩虹笔',price:500,color:'rainbow'},
+{id:'glow',name:'发光笔',price:500,color:'#00B0FF'}];
+function brushColor(){const b=BRUSHES.find(x=>x.id===data.brush)||BRUSHES[0];return b.color==='rainbow'?'hsl('+(Date.now()/20%360)+',85%,50%)':b.color;}
+let LANG='zh';try{LANG=localStorage.getItem('draw_jump_lang')||'zh';}catch(e){}
+const I18N={
+zh:{title:'画～跳',sub:'画一画 · 跳一跳',draw:'绘制小人',slots:'我的小人',start:'开始游戏',shop:'积分商店',lang:'日本語'},
+ja:{title:'描～跳',sub:'描いて · 跳んで',draw:'キャラを描く',slots:'マイキャラ',start:'ゲーム開始',shop:'ポイントショップ',lang:'中文'}};
+const TRANS={
+'返回':'戻る','画中生灵':'描く','清空':'クリア','自由绘制你的小人，身体、头、手、脚都可以自由发挥':'自由にキャラを描いてね。体・頭・手・足、自由にどうぞ',
+'撤销':'元に戻す','保存小人':'キャラを保存','唤醒出发':'出発','我的小人':'マイキャラ','新建':'新規作成','最多保存 5 个小人':'最大5キャラまで保存できます',
+'退出':'終了','重画':'描き直す','积分商店':'ポイントショップ','再来一局':'もう一回','回到首页':'ホームへ',
+'墨笔':'墨ペン','朱砂笔':'朱ペン','青花笔':'青ペン','翡翠笔':'翡翠ペン','紫檀笔':'紫ペン','金笔':'金ペン','彩虹笔':'虹ペン','发光笔':'光るペン',
+'使用中':'使用中','使用':'使う','积分':'ポイント'};
+function applyLang(){const t=I18N[LANG];
+document.querySelectorAll('button,h2,.hint,.sub').forEach(el=>{
+const zh=el.dataset.zh||el.textContent.trim();
+if(!el.dataset.zh)el.dataset.zh=zh;
+if(TRANS[zh])el.textContent=LANG==='ja'?TRANS[zh]:zh;
+});
+document.title=t.title;
+const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};
+set('gameTitle',t.title);set('gameSub',t.sub);set('btnDraw',t.draw);
+set('btnSlots',t.slots);set('btnStart',t.start);set('btnShop',t.shop);set('langBtn',t.lang);}
+function toggleLang(){LANG=LANG==='zh'?'ja':'zh';try{localStorage.setItem('draw_jump_lang',LANG);}catch(e){}applyLang();}
+function openShop(){stopGame();showPage('shopPage');renderShop();}
+function renderShop(){
+$('coinText').textContent='积分 '+(data.coins||0);
+const list=$('brushList');list.innerHTML='';
+BRUSHES.forEach(b=>{
+const owned=data.brushes.includes(b.id);
+const el=document.createElement('div');
+el.style.cssText='display:flex;justify-content:space-between;align-items:center;background:#f9f2df;border:1px solid #6e7565;padding:14px;margin:10px 0;border-radius:10px';
+el.innerHTML='<span style="font-size:18px"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:10px;background:'+(b.color==='rainbow'?'linear-gradient(45deg,red,orange,yellow,green,blue,purple)':b.color)+'"></span>'+b.name+'</span>';
+const btn=document.createElement('button');
+btn.className='smallBtn';
+btn.textContent=data.brush===b.id?'使用中':owned?'使用':b.price+' 积分';
+btn.onclick=()=>{
+if(owned){data.brush=b.id;persist();renderShop();}
+else if((data.coins||0)>=b.price){data.coins-=b.price;data.brushes.push(b.id);data.brush=b.id;persist();renderShop();}
+else alert('积分不够，还差 '+(b.price-(data.coins||0))+' 分');
+};
+el.appendChild(btn);list.appendChild(el);
+});
+}
 function openSlots(){stopGame();showPage('slotsPage');renderSlots();}
 function quickStart(){if(data.current)launchGame(data.current);else openDraw();}
 function startGame(){
@@ -349,7 +409,7 @@ else{openDraw();}
 }
 function restartGame(){if(activeCharacter)launchGame(activeCharacter);else quickStart();}
 /* =============================
-V15.5 平台配色系统
+V16.8 平台配色系统
 按参考图选款：高饱和糖果色，哑光塑料感。
 同一颜色三面明暗：顶面最亮(+15%)、左侧原色、右侧暗约18%。
 每个平台生成时随机分配 variant，相邻同造型不重复同配色。
@@ -590,15 +650,16 @@ const direction=chooseLayoutDirection(prev.x);
 /* 距离1-5：开局距离=3，以3为中心前后各2档，画面明确区分
    1:200 2:245 3:290 4:345 5:405（中心距，档差明显）
    10步后4和5概率逐步增加 */
-let gap;
+let gap;let tier=3;
 {
 const r=Math.random();
 const far=score<10?.18:Math.min(.55,.18+Math.floor((score-10)/10+1)*.07);
 const p5=far*.4,p4=far*.6,p3=.30,p2=(1-far-p3)*.56;
-if(r<p5)gap=rand(395,415);
-else if(r<p5+p4)gap=rand(335,355);
-else if(r<p5+p4+p3)gap=rand(282,298);
-else if(r<p5+p4+p3+p2)gap=rand(250,272);
+tier=1;
+if(r<p5){gap=rand(395,415);tier=5;}
+else if(r<p5+p4){gap=rand(335,355);tier=4;}
+else if(r<p5+p4+p3){gap=rand(282,298);tier=3;}
+else if(r<p5+p4+p3+p2){gap=rand(250,272);tier=2;}
 else gap=rand(148,162);
 }
 let type;
@@ -644,7 +705,7 @@ best={x,y:prev.y-dy};
 layoutDirection=fallbackDirection;
 layoutRun=1;
 }
-const np=makePlatform(type,best.x,best.y,sizeInfo);
+const np=makePlatform(type,best.x,best.y,sizeInfo);np.tier=tier;
 np.appear=0;
 np.entrance=pick(['smoke','flash','rise','drop','spin','bounce','slide']);
 np.entranceDir=np.x>=prev.x?1:-1;
@@ -739,8 +800,10 @@ $('score').textContent=score;
 $('best').textContent='BEST '+data.best;
 }
 function setTutorial(title,text){
-$('tutorialTitle').textContent=title;
-$('tutorialText').textContent=text;
+const TT={'演示完成！':'デモ完了！','第一步：长按屏幕':'ステップ1：長押し','第二步：蓄力跳跃':'ステップ2：パワージャンプ','第三步：松开屏幕':'ステップ3：指を離す'};
+const TX={'现在轮到你了！长按蓄力，松手跳跃。':'今度はあなたの番！長押しして、離してジャンプ。','按住屏幕，小人开始蓄力。':'画面を長押しするとパワーがたまります。','蓄力越久，小人跳得越远。':'長く押すほど遠くへ跳びます。','松手后，小人向下一个平台跳跃。':'指を離すと次の台へジャンプします。'};
+$('tutorialTitle').textContent=LANG==='ja'?(TT[title]||title):title;
+$('tutorialText').textContent=LANG==='ja'?(TX[text]||text):text;
 }
 function completeTutorial(){
 tutorialDone=true;
@@ -883,7 +946,8 @@ const dx=player.x-target.x;
 const dy=player.y-target.y;
 const distance=Math.hypot(dx,dy);
 const radius=landingRadius(target);
-if(distance>radius){
+const ellipse=(dx/(target.rx*.92))**2+(dy/(target.ry*.92))**2;
+if(ellipse>1){
 player.state='dead';player.deadTime=0;combo=0;return;
 }
 const perfect=distance<radius*.32;
@@ -902,8 +966,14 @@ target.compress=1;
 spawnLanding(player.x,player.y,true);
 }
 if(!tutorialActive){
-score++;
+const tierPts=1+[0,0,0,1,2,3][target.tier||3];
+const smallBonus=['tower','coffee','spring','chair'].includes(target.type)?1:0;
+const animBonus=(target.type==='cube'&&Math.abs(Math.floor(target.x*7+target.y*3))%4===1)?3:target.type==='spring'?1:0;
+const perfectPts=perfect?Math.min(8,2*(combo+1)):0;
+const pts=tierPts+smallBonus+animBonus+perfectPts;
+score+=pts;data.coins=(data.coins||0)+pts;persist();
 combo=perfect?combo+1:0;
+particles.push({x:player.x,y:player.y-70,vx:0,vy:-55,life:1,max:1,size:0,color:'#263333',text:'+'+pts});
 if(score>data.best){data.best=score;persist();}
 }
 spawnLanding(player.x,player.y,perfect);
@@ -1663,7 +1733,14 @@ g.restore();
 {
 const f2=charging?Math.min(1,power/1.05):0;
 const coreW=6-f2*3;
-strokeAll('#202C2C',coreW);
+if(data.brush==='glow'){
+g.save();g.shadowColor='#00B0FF';g.shadowBlur=26;
+strokeAll('#7FDBFF',coreW+2);
+strokeAll('#E8FBFF',coreW);
+g.restore();
+}else{
+strokeAll(brushColor(),coreW);
+}
 }
 g.restore();
 }
@@ -1683,7 +1760,8 @@ g.restore();
 function drawEffects(g){
 for(const p of particles){
 const alpha=clamp(p.life/p.max,0,1);
-glowDot(g,p.x,p.y,p.size,alpha,p.color);
+if(p.text){g.save();g.globalAlpha=alpha;g.fillStyle=p.color;g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(p.text,p.x,p.y);g.restore();}
+else glowDot(g,p.x,p.y,p.size,alpha,p.color);
 }
 for(const r of rings){
 g.save();
