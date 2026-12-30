@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>画～跳 V16.8</title>
+<title>画～跳 V18.5</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation;
 -webkit-user-select:none;user-select:none;
@@ -71,7 +71,7 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <button class="mainBtn secondary" onclick="openSlots()" id="btnSlots">我的小人</button>
 <button class="mainBtn" onclick="quickStart()" id="btnStart">开始游戏</button>
 <button class="mainBtn secondary" onclick="openShop()" id="btnShop">积分商店</button>
-<div class="version">INK JUMP · V16.8</div>
+<div class="version">INK JUMP · V18.5</div>
 </div>
 </div>
 <div id="drawPage" class="page">
@@ -97,7 +97,7 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <div class="hint">最多保存 5 个小人</div>
 <div id="slotList"></div>
 </div>
-<div id="shopPage" class="page" style="display:none;background:#eee5ce;padding:24px 20px">
+<div id="shopPage" class="page" style="display:none;background:#eee5ce;padding:24px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch;height:100%">
 <div class="topbar"><button class="smallBtn" onclick="showHome()">返回</button><h2>积分商店</h2><span id="coinText"></span></div>
 <div id="brushList"></div>
 </div>
@@ -144,7 +144,7 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const clone=s=>JSON.parse(JSON.stringify(s));
-let data={slots:[null,null,null,null,null],current:null,selected:0,best:0,coins:0,brushes:['ink'],brush:'ink'};
+let data={slots:[null,null,null,null,null],current:null,selected:0,best:0,coins:0,brushes:['ink'],brush:'ink',bgs:['plain'],bg:'plain'};
 try{
 const old=JSON.parse(localStorage.getItem(STORAGE)||'null');
 if(old){
@@ -155,6 +155,8 @@ if(Number.isFinite(old.best))data.best=old.best;
 if(Number.isFinite(old.coins))data.coins=old.coins;
 if(Array.isArray(old.brushes))data.brushes=old.brushes;
 if(old.brush)data.brush=old.brush;
+if(Array.isArray(old.bgs))data.bgs=old.bgs;
+if(old.bg)data.bg=old.bg;
 }
 }catch(e){}
 while(data.slots.length<5)data.slots.push(null);
@@ -354,7 +356,7 @@ const BRUSHES=[
 {id:'gold',name:'金笔',price:300,color:'#D4A017'},
 {id:'rainbow',name:'彩虹笔',price:500,color:'rainbow'},
 {id:'glow',name:'发光笔',price:500,color:'#00B0FF'}];
-function brushColor(){const b=BRUSHES.find(x=>x.id===data.brush)||BRUSHES[0];return b.color==='rainbow'?'hsl('+(Date.now()/20%360)+',85%,50%)':b.color;}
+function brushColor(){if(!data.brushes.includes(data.brush))data.brush='ink';const b=BRUSHES.find(x=>x.id===data.brush)||BRUSHES[0];return b.color==='rainbow'?'hsl('+(Date.now()/20%360)+',85%,50%)':b.color;}
 let LANG='zh';try{LANG=localStorage.getItem('draw_jump_lang')||'zh';}catch(e){}
 const I18N={
 zh:{title:'画～跳',sub:'画一画 · 跳一跳',draw:'绘制小人',slots:'我的小人',start:'开始游戏',shop:'积分商店',lang:'日本語'},
@@ -376,26 +378,59 @@ const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};
 set('gameTitle',t.title);set('gameSub',t.sub);set('btnDraw',t.draw);
 set('btnSlots',t.slots);set('btnStart',t.start);set('btnShop',t.shop);set('langBtn',t.lang);}
 function toggleLang(){LANG=LANG==='zh'?'ja':'zh';try{localStorage.setItem('draw_jump_lang',LANG);}catch(e){}applyLang();}
+function showToast(msg){
+let t=document.getElementById('toast');
+if(!t){t=document.createElement('div');t.id='toast';
+t.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#263333;color:#fff;padding:14px 22px;border-radius:12px;font-size:17px;z-index:99;transition:opacity .3s';
+document.body.appendChild(t);}
+t.textContent=msg;t.style.opacity='1';
+clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity='0',1800);
+}
 function openShop(){stopGame();showPage('shopPage');renderShop();}
-function renderShop(){
-$('coinText').textContent='积分 '+(data.coins||0);
+function renderShop(){if(!Array.isArray(data.bgs))data.bgs=['plain'];if(!Array.isArray(data.brushes))data.brushes=['ink'];
+$('coinText').textContent=(LANG==='ja'?'ポイント ':'积分 ')+(data.coins||0);
 const list=$('brushList');list.innerHTML='';
 BRUSHES.forEach(b=>{
 const owned=data.brushes.includes(b.id);
 const el=document.createElement('div');
 el.style.cssText='display:flex;justify-content:space-between;align-items:center;background:#f9f2df;border:1px solid #6e7565;padding:14px;margin:10px 0;border-radius:10px';
+const brushNames={'墨笔':'墨ペン','朱砂笔':'朱ペン','青花笔':'青ペン','翡翠笔':'翡翠ペン','紫檀笔':'紫ペン','金笔':'金ペン','彩虹笔':'虹ペン','发光笔':'光るペン'};
 el.innerHTML='<span style="font-size:18px"><span style="display:inline-block;width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:10px;background:'+(b.color==='rainbow'?'linear-gradient(45deg,red,orange,yellow,green,blue,purple)':b.color)+'"></span>'+b.name+'</span>';
 const btn=document.createElement('button');
 btn.className='smallBtn';
-btn.textContent=data.brush===b.id?'使用中':owned?'使用':b.price+' 积分';
+btn.textContent=data.brush===b.id?(LANG==='ja'?'使用中':'使用中'):owned?(LANG==='ja'?'使う':'使用'):b.price+' '+(LANG==='ja'?'ポイント':'积分');
 btn.onclick=()=>{
 if(owned){data.brush=b.id;persist();renderShop();}
 else if((data.coins||0)>=b.price){data.coins-=b.price;data.brushes.push(b.id);data.brush=b.id;persist();renderShop();}
-else alert('积分不够，还差 '+(b.price-(data.coins||0))+' 分');
+else showToast(LANG==='ja'?'ポイントが足りません。あと '+(b.price-(data.coins||0))+' ポイント':'积分不够，还差 '+(b.price-(data.coins||0))+' 分');
+};
+el.appendChild(btn);list.appendChild(el);
+});
+const head=document.createElement('h3');
+head.textContent=LANG==='ja'?'動く背景':'动态背景';
+list.appendChild(head);
+BGS.forEach(b=>{
+const owned=data.bgs.includes(b.id);
+const el=document.createElement('div');
+el.style.cssText='display:flex;justify-content:space-between;align-items:center;background:#f9f2df;border:1px solid #6e7565;padding:14px;margin:10px 0;border-radius:10px';
+const names={'纯色背景':'プレーン背景','樱花飘落':'桜吹雪','星空闪烁':'星空','海洋波浪':'海の波','水墨山水':'水墨山水'};
+el.innerHTML='<span style="font-size:18px">'+(LANG==='ja'?names[b.name]:b.name)+'</span>';
+const btn=document.createElement('button');btn.className='smallBtn';
+btn.textContent=data.bg===b.id?(LANG==='ja'?'使用中':'使用中'):owned?(LANG==='ja'?'使う':'使用'):b.price+' '+(LANG==='ja'?'ポイント':'积分');
+btn.onclick=()=>{
+if(owned){data.bg=b.id;persist();renderShop();}
+else if((data.coins||0)>=b.price){data.coins-=b.price;data.bgs.push(b.id);data.bg=b.id;persist();renderShop();}
+else showToast(LANG==='ja'?'ポイントが足りません。あと '+(b.price-(data.coins||0))+' ポイント':'积分不够，还差 '+(b.price-(data.coins||0))+' 分');
 };
 el.appendChild(btn);list.appendChild(el);
 });
 }
+const BGS=[
+{id:'plain',name:'纯色背景',price:0},
+{id:'sakura',name:'樱花飘落',price:200},
+{id:'starry',name:'星空闪烁',price:300},
+{id:'ocean',name:'海洋波浪',price:300},
+{id:'inkwash',name:'水墨山水',price:500}];
 function openSlots(){stopGame();showPage('slotsPage');renderSlots();}
 function quickStart(){if(data.current)launchGame(data.current);else openDraw();}
 function startGame(){
@@ -409,7 +444,7 @@ else{openDraw();}
 }
 function restartGame(){if(activeCharacter)launchGame(activeCharacter);else quickStart();}
 /* =============================
-V16.8 平台配色系统
+V18.5 平台配色系统
 按参考图选款：高饱和糖果色，哑光塑料感。
 同一颜色三面明暗：顶面最亮(+15%)、左侧原色、右侧暗约18%。
 每个平台生成时随机分配 variant，相邻同造型不重复同配色。
@@ -796,6 +831,11 @@ raf=requestAnimationFrame(loop);
 raf=requestAnimationFrame(loop);
 }
 function updateHUD(){
+const dark=data.bg==='starry';
+$('score').style.color=dark?'#FFFFFF':'';
+$('score').style.textShadow=dark?'0 2px 10px rgba(0,0,0,.85)':'';
+$('best').style.color=dark?'#FFE9A8':'';
+$('best').style.textShadow=dark?'0 2px 8px rgba(0,0,0,.85)':'';
 $('score').textContent=score;
 $('best').textContent='BEST '+data.best;
 }
@@ -1733,7 +1773,7 @@ g.restore();
 {
 const f2=charging?Math.min(1,power/1.05):0;
 const coreW=6-f2*3;
-if(data.brush==='glow'){
+if(data.brush==='glow'&&data.brushes.includes('glow')){
 g.save();g.shadowColor='#00B0FF';g.shadowBlur=26;
 strokeAll('#7FDBFF',coreW+2);
 strokeAll('#E8FBFF',coreW);
@@ -1786,6 +1826,152 @@ grad.addColorStop(0,bgColor);
 grad.addColorStop(1,shade(bgColor,-6));
 g.fillStyle=grad;
 g.fillRect(0,0,720,1000);
+const t=performance.now()/1000;
+const rnd=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+if(data.bg==='sakura'&&data.bgs.includes('sakura')){
+for(let i=0;i<52;i++){const x=(rnd(i)*760+t*(14+rnd(i+99)*46)+Math.sin(t*(.6+rnd(i+7))+i)*36)%780-30;const y=(rnd(i+31)*1040+t*(24+rnd(i+57)*62))%1060-30;
+const r=6+rnd(i+13)*10,rot=t*(.3+rnd(i+21)*1.1)*(i%2?1:-1)+i;
+g.save();g.translate(x,y);g.rotate(rot);
+for(let k=0;k<5;k++){g.save();g.rotate(k*Math.PI*2/5);
+g.fillStyle='rgba(255,170,195,.95)';
+g.beginPath();g.ellipse(0,-r*.62,r*.52,r*.72,0,0,Math.PI*2);g.fill();
+g.fillStyle='rgba(255,220,232,.9)';
+g.beginPath();g.ellipse(0,-r*.55,r*.30,r*.48,0,0,Math.PI*2);g.fill();g.restore();}
+g.fillStyle='#FFD54F';g.beginPath();g.arc(0,0,r*.22,0,Math.PI*2);g.fill();
+g.restore();}
+}else if(data.bg==='starry'&&data.bgs.includes('starry')){
+const night=g.createLinearGradient(0,0,0,1000);
+night.addColorStop(0,'#03061A');night.addColorStop(.55,'#0A1230');night.addColorStop(1,'#16224D');
+g.fillStyle=night;g.fillRect(0,0,720,1000);
+for(let i=0;i<340;i++){
+const x=rnd(i+1000)*720,y=rnd(i+1100)*1000;
+const tw=.15+.85*Math.pow(Math.abs(Math.sin(t*(.7+rnd(i+1200)*2.6)+rnd(i+1300)*12)),2);
+g.globalAlpha=tw;g.fillStyle=i%11===0?'#FFE9A8':i%7===0?'#BFD9FF':'#FFFFFF';
+const r=.9+rnd(i+1400)*2.1;
+g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+if(i%23===0){
+g.strokeStyle='rgba(255,255,255,'+(tw*.75)+')';g.lineWidth=1.5;
+const L=8+tw*15;
+g.beginPath();g.moveTo(x-L,y);g.lineTo(x+L,y);g.moveTo(x,y-L);g.lineTo(x,y+L);g.stroke();
+}
+}
+g.globalAlpha=1;
+g.fillStyle='#F6EBC2';g.beginPath();g.arc(604,138,40,0,Math.PI*2);g.fill();
+g.fillStyle='#0A1230';g.beginPath();g.arc(626,126,36,0,Math.PI*2);g.fill();
+for(let i=0;i<2;i++){
+const cycle=7+rnd(i+1500)*6;
+const ph=((t+i*4.7)%cycle)/1.15;
+if(ph<1){
+const sx=680-rnd(i+1510)*320-ph*(430+rnd(i+1520)*240);
+const sy=60+rnd(i+1530)*260+ph*(300+rnd(i+1540)*180);
+const grd=g.createLinearGradient(sx,sy,sx+150,sy-72);
+grd.addColorStop(0,'rgba(255,255,255,.98)');grd.addColorStop(1,'rgba(255,255,255,0)');
+g.strokeStyle=grd;g.lineWidth=3.6;g.lineCap='round';
+g.beginPath();g.moveTo(sx,sy);g.lineTo(sx+150,sy-72);g.stroke();
+g.fillStyle='#FFFFFF';g.beginPath();g.arc(sx,sy,3.6,0,Math.PI*2);g.fill();
+}
+}
+}else if(data.bg==='ocean'&&data.bgs.includes('ocean')){
+const sky=g.createLinearGradient(0,0,0,520);
+sky.addColorStop(0,'#3FA9E0');sky.addColorStop(.7,'#AEE6F7');sky.addColorStop(1,'#FFF3D6');
+g.fillStyle=sky;g.fillRect(0,0,720,520);
+g.fillStyle='#FFF2B0';g.beginPath();g.arc(612,118,46,0,Math.PI*2);g.fill();
+g.fillStyle='rgba(255,255,255,.92)';
+for(let i=0;i<5;i++){
+const cx=(rnd(i+2000)*760+t*(9+rnd(i+2010)*12))%820-50;
+const cy=72+rnd(i+2020)*190;
+g.beginPath();g.ellipse(cx,cy,58+rnd(i+2030)*42,20+rnd(i+2040)*12,0,0,Math.PI*2);g.fill();
+g.beginPath();g.ellipse(cx+42,cy+8,42,16,0,0,Math.PI*2);g.fill();
+}
+const sea=g.createLinearGradient(0,470,0,820);
+sea.addColorStop(0,'#19B8D8');sea.addColorStop(.6,'#0E8FC4');sea.addColorStop(1,'#37C8C0');
+g.fillStyle=sea;g.fillRect(0,470,720,360);
+const sand=g.createLinearGradient(0,760,0,1000);
+sand.addColorStop(0,'#F7E3AC');sand.addColorStop(1,'#EDC97E');
+g.fillStyle=sand;
+g.beginPath();g.moveTo(0,1000);g.lineTo(0,812);
+for(let x=0;x<=720;x+=36)g.lineTo(x,796+Math.sin(x/150)*22);
+g.lineTo(720,1000);g.closePath();g.fill();
+for(let i=0;i<64;i++){
+const ph=((t*(.10+rnd(i+3000)*.10)+rnd(i+3010))%1);
+const wy=520+ph*300;
+const wx=rnd(i+3020)*720+Math.sin(t*(.8+rnd(i+3030))+i)*22;
+const alpha=Math.sin(ph*Math.PI);
+const base=7+ph*17;
+g.fillStyle='rgba(255,255,255,'+(.22+alpha*.68)+')';
+for(let k=0;k<7;k++){
+const ox=(rnd(i*13+k+3040)-.5)*base*3.4;
+const oy=(rnd(i*17+k+3050)-.5)*base*1.15;
+g.beginPath();g.arc(wx+ox,wy+oy,base*(.32+rnd(i+k+3060)*.42),0,Math.PI*2);g.fill();
+}
+}
+for(const tree of[{x:84,h:330,lean:1},{x:642,h:386,lean:-1}]){
+g.strokeStyle='#8A5A33';g.lineWidth=17;g.lineCap='round';
+g.beginPath();g.moveTo(tree.x,1000);
+g.quadraticCurveTo(tree.x+tree.lean*26,1000-tree.h*.55,tree.x+tree.lean*74,1000-tree.h);
+g.stroke();
+const tx=tree.x+tree.lean*74,ty=1000-tree.h;
+for(let k=0;k<9;k++){
+const a=-Math.PI*.95+k*Math.PI/8+Math.sin(t*1.2+k*1.7)*.03;
+const ex=tx+Math.cos(a)*158,ey=ty+Math.sin(a)*108+52;
+const cx=tx+Math.cos(a)*86,cy=ty+Math.sin(a)*74-30;
+g.strokeStyle='#177A38';g.lineWidth=5;g.lineCap='round';
+g.beginPath();g.moveTo(tx,ty);g.quadraticCurveTo(cx,cy,ex,ey);g.stroke();
+for(let j=1;j<=9;j++){
+const u=j/10;
+const px=(1-u)*(1-u)*tx+2*(1-u)*u*cx+u*u*ex;
+const py=(1-u)*(1-u)*ty+2*(1-u)*u*cy+u*u*ey;
+const len=30*(1-u*.55);
+g.strokeStyle=j%2?'#22B455':'#159947';g.lineWidth=4;
+g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.cos(a+.72)*len,py+Math.sin(a+.72)*len+8);g.stroke();
+g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.cos(a-.72)*len,py+Math.sin(a-.72)*len+8);g.stroke();
+}
+}
+g.fillStyle='#6B4423';
+g.beginPath();g.arc(tx-13,ty+16,13,0,Math.PI*2);g.fill();
+g.beginPath();g.arc(tx+14,ty+18,12,0,Math.PI*2);g.fill();
+}
+}else if(data.bg==='inkwash'&&data.bgs.includes('inkwash')){
+const paper=g.createLinearGradient(0,0,0,1000);
+paper.addColorStop(0,'#F7F1DE');paper.addColorStop(1,'#E9DFC6');
+g.fillStyle=paper;g.fillRect(0,0,720,1000);
+g.fillStyle='rgba(196,60,44,.88)';
+g.beginPath();g.arc(560,170,54,0,Math.PI*2);g.fill();
+for(let r=0;r<4;r++){
+g.fillStyle='rgba(52,72,76,'+(.14+r*.17)+')';
+g.beginPath();g.moveTo(0,1000);
+for(let x=0;x<=720;x+=30){
+const peak=620+r*105-Math.abs(Math.sin(x/150+r*1.7))*260-Math.abs(Math.sin(x/47+r))*36;
+g.lineTo(x,peak);
+}
+g.lineTo(720,1000);g.closePath();g.fill();
+g.fillStyle='rgba(255,252,240,'+(.34-r*.05)+')';
+const mistY=560+r*112+Math.sin(t*.5+r)*9;
+g.beginPath();g.ellipse(360,mistY,430,34,0,0,Math.PI*2);g.fill();
+}
+const fall=g.createLinearGradient(0,430,0,900);
+fall.addColorStop(0,'rgba(255,255,255,.92)');fall.addColorStop(1,'rgba(190,220,225,.25)');
+g.fillStyle=fall;
+g.beginPath();g.moveTo(492,430);
+for(let y=430;y<=900;y+=36)g.lineTo(492+Math.sin(y/60+t*3)*7,y);
+for(let y=900;y>=430;y-=36)g.lineTo(540+Math.sin(y/60+t*3+1)*7,y);
+g.closePath();g.fill();
+g.fillStyle='rgba(255,255,255,.65)';
+for(let i=0;i<18;i++){g.beginPath();
+g.arc(470+rnd(i+500)*100,892+rnd(i+510)*30,4+rnd(i+520)*9,0,Math.PI*2);g.fill();}
+g.strokeStyle='rgba(40,55,58,.75)';g.lineWidth=3;g.lineCap='round';
+for(let i=0;i<5;i++){
+const bx=(i*151+t*22)%780-30,by=190+i*46+Math.sin(t*2+i)*8;
+g.beginPath();g.moveTo(bx-13,by);g.quadraticCurveTo(bx-4,by-8,bx,by);
+g.quadraticCurveTo(bx+4,by-8,bx+13,by);g.stroke();
+}
+g.strokeStyle='rgba(90,60,40,.9)';g.lineWidth=7;
+g.beginPath();g.moveTo(72,1000);g.quadraticCurveTo(88,860,64,760);g.stroke();
+g.fillStyle='rgba(46,94,62,.92)';
+for(let i=0;i<6;i++){
+g.beginPath();g.ellipse(64+(i%3-1)*34,742-Math.floor(i/3)*34,52,17,(i%3-1)*.35,0,Math.PI*2);g.fill();
+}
+}
 }
 function render(){
 ctx.clearRect(0,0,720,1000);
