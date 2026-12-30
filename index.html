@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>画～跳 V18.5</title>
+<title>画～跳 V19.2</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation;
 -webkit-user-select:none;user-select:none;
@@ -66,12 +66,14 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <div class="homeContent">
 <h1 id="gameTitle">画～跳</h1>
 <div class="sub" id="gameSub">画一画 · 跳一跳</div>
+<button onclick="setName()" id="nameBtn" style="display:block;margin:14px auto 10px;padding:13px 34px;font-size:19px;font-weight:bold;color:#fff;background:linear-gradient(135deg,#E8834F,#C41E3A);border:none;border-radius:999px;box-shadow:0 4px 14px rgba(196,30,58,.4);cursor:pointer">设置昵称</button>
 <button class="smallBtn" onclick="toggleLang()" id="langBtn">日本語</button>
 <button class="mainBtn" onclick="openDraw()" id="btnDraw">绘制小人</button>
 <button class="mainBtn secondary" onclick="openSlots()" id="btnSlots">我的小人</button>
 <button class="mainBtn" onclick="quickStart()" id="btnStart">开始游戏</button>
 <button class="mainBtn secondary" onclick="openShop()" id="btnShop">积分商店</button>
-<div class="version">INK JUMP · V18.5</div>
+<button class="mainBtn secondary" onclick="openRank()" id="btnRank">排行榜</button>
+<div class="version">INK JUMP · V19.2</div>
 </div>
 </div>
 <div id="drawPage" class="page">
@@ -100,6 +102,18 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <div id="shopPage" class="page" style="display:none;background:#eee5ce;padding:24px 20px;overflow-y:auto;-webkit-overflow-scrolling:touch;height:100%">
 <div class="topbar"><button class="smallBtn" onclick="showHome()">返回</button><h2>积分商店</h2><span id="coinText"></span></div>
 <div id="brushList"></div>
+</div>
+<div id="nameModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center">
+<div style="background:#FFF8E7;border-radius:16px;padding:26px;width:82%;max-width:340px;text-align:center">
+<h3 id="nameModalTitle">设置昵称</h3>
+<input id="nameInput" maxlength="16" style="width:100%;box-sizing:border-box;padding:13px;font-size:18px;border:2px solid #C41E3A;border-radius:10px;margin:14px 0;text-align:center">
+<button onclick="confirmName()" style="padding:12px 30px;font-size:17px;font-weight:bold;color:#fff;background:linear-gradient(135deg,#E8834F,#C41E3A);border:none;border-radius:999px">确定</button>
+<button onclick="closeName()" style="padding:12px 22px;font-size:17px;background:#eee;border:none;border-radius:999px;margin-left:8px">取消</button>
+</div></div>
+<div id="rankPage" class="page" style="display:none;background:#eee5ce;padding:24px 20px;overflow-y:auto;height:100%">
+<div class="topbar"><button class="smallBtn" onclick="showHome()">返回</button><h2 id="rankTitle">全球排行榜</h2><span></span></div>
+<div class="hint" id="rankHint">本月积分排名，月底清零</div>
+<div id="rankList"></div>
 </div>
 <div id="gamePage" class="page">
 <canvas id="game" width="720" height="1000"></canvas>
@@ -187,7 +201,7 @@ let strokes=[];
 let drawing=false;
 let drawingId=null;
 function showPage(id){
-['home','drawPage','slotsPage','gamePage','shopPage'].forEach(p=>{
+['home','drawPage','slotsPage','gamePage','shopPage','rankPage'].forEach(p=>{
 $(p).style.display=p===id?(id==='home'?'flex':'block'):'none';
 });
 }
@@ -377,7 +391,7 @@ document.title=t.title;
 const set=(id,v)=>{const e=$(id);if(e)e.textContent=v;};
 set('gameTitle',t.title);set('gameSub',t.sub);set('btnDraw',t.draw);
 set('btnSlots',t.slots);set('btnStart',t.start);set('btnShop',t.shop);set('langBtn',t.lang);}
-function toggleLang(){LANG=LANG==='zh'?'ja':'zh';try{localStorage.setItem('draw_jump_lang',LANG);}catch(e){}applyLang();}
+function toggleLang(){LANG=LANG==='zh'?'ja':'zh';try{localStorage.setItem('draw_jump_lang',LANG);}catch(e){}applyLang();refreshNameBtn();}
 function showToast(msg){
 let t=document.getElementById('toast');
 if(!t){t=document.createElement('div');t.id='toast';
@@ -431,6 +445,86 @@ const BGS=[
 {id:'starry',name:'星空闪烁',price:300},
 {id:'ocean',name:'海洋波浪',price:300},
 {id:'inkwash',name:'水墨山水',price:500}];
+const SB_URL='https://ereszwtczlakaskdrfip.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVyZXN6d3Rjemxha2Fza2RyZmlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDYyODEsImV4cCI6MjExNDE4MjI4MX0.XSAq0t_PYV3AiHGtlFSPJT_qd22oyS6g3eF5kOxV9Jw';
+function monthKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function setName(){
+let cur='';try{cur=localStorage.getItem('draw_jump_name')||'';}catch(e){}
+$('nameModalTitle').textContent=LANG==='ja'?'ニックネーム設定':'设置昵称';
+$('nameInput').value=cur;
+$('nameModal').style.display='flex';
+setTimeout(()=>$('nameInput').focus(),80);
+}
+function closeName(){$('nameModal').style.display='none';}
+async function confirmName(){
+const name=$('nameInput').value.trim().slice(0,16);
+if(!name)return;
+let cur='';try{cur=localStorage.getItem('draw_jump_name')||'';}catch(e){}
+if(name!==cur){
+try{
+const res=await fetch(SB_URL+'/rest/v1/scores?name=eq.'+encodeURIComponent(name)+'&select=name&limit=1',
+{headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}});
+const rows=await res.json();
+if(rows.length){
+showToast(LANG==='ja'?'この名前は使われています。別の名前にしてください':'这个昵称已被使用，请换一个名字');
+return;
+}
+const claim=await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({name:name,score:0,month:monthKey()})});
+if(!claim.ok)throw new Error('claim failed');
+}catch(e){showToast(LANG==='ja'?'通信エラー、もう一度試してください':'网络有问题，昵称还没占上，请再试一次');return;}
+}
+try{localStorage.setItem('draw_jump_name',name);}catch(e){}
+closeName();
+showToast((LANG==='ja'?'ニックネーム設定完了：':'昵称设置成功：')+name);
+refreshNameBtn();
+if(window._pendingScore>0){score=window._pendingScore;window._pendingScore=0;uploadScore();}
+}
+function refreshNameBtn(){
+let cur='';try{cur=localStorage.getItem('draw_jump_name')||'';}catch(e){}
+const b=$('nameBtn');
+if(b)b.textContent=cur?((LANG==='ja'?'プレイヤー：':'玩家：')+cur):(LANG==='ja'?'ニックネーム設定':'设置昵称');
+}
+function playerName(){
+let n='';try{n=localStorage.getItem('draw_jump_name')||'';}catch(e){}
+return n;
+}
+async function uploadScore(){
+const name=playerName();if(score<=0)return;if(!name){window._pendingScore=score;setName();return;}
+try{
+await fetch(SB_URL+'/rest/v1/scores',{
+method:'POST',
+headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
+body:JSON.stringify({name:name,score:score,month:monthKey()})
+});
+}catch(e){}
+}
+async function openRank(){
+stopGame();showPage('rankPage');
+$('rankTitle').textContent=LANG==='ja'?'世界ランキング':'全球排行榜';
+$('rankHint').textContent=LANG==='ja'?'今月のポイント順位、月末リセット':'本月积分排名，月底清零';
+const list=$('rankList');
+list.innerHTML='<div class="hint">'+(LANG==='ja'?'読み込み中…':'加载中…')+'</div>';
+try{
+const res=await fetch(SB_URL+'/rest/v1/scores?month=eq.'+monthKey()+'&select=name,score&order=score.desc&limit=10000',
+{headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}});
+const rows=await res.json();
+const totals={};
+rows.forEach(r=>{totals[r.name]=(totals[r.name]||0)+r.score;});
+const sortedAll=Object.entries(totals).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+const sorted=sortedAll.slice(0,100);
+let myName='';try{myName=localStorage.getItem('draw_jump_name')||'';}catch(e){}
+if(!sorted.length){list.innerHTML='<div class="hint">'+(LANG==='ja'?'まだ記録がありません':'本月还没有记录，来打第一局吧')+'</div>';return;}
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const row=(e,i)=>'<div style="display:flex;justify-content:space-between;padding:12px 16px;margin:8px 0;border-radius:10px;border:1px solid #6e7565;background:'+(e[0]===myName?'#FFE9A8':'#f9f2df')+'"><span>'+(i+1)+'. '+esc(e[0])+'</span><strong>'+e[1]+'</strong></div>';
+let html=sorted.map(row).join('');
+const myIdx=sortedAll.findIndex(e=>e[0]===myName);
+if(myName&&myIdx>=100)html+='<div class="hint">···</div>'+row(sortedAll[myIdx],myIdx);
+else if(myName&&myIdx<0)html+='<div class="hint">'+(LANG==='ja'?'あなた：':'你：')+esc(myName)+(LANG==='ja'?'（今月の記録はまだありません）':'（本月还没有积分记录）')+'</div>';
+list.innerHTML=html;
+}catch(e){
+list.innerHTML='<div class="hint">'+(LANG==='ja'?'読み込み失敗':'加载失败，检查网络')+'</div>';
+}
+}
 function openSlots(){stopGame();showPage('slotsPage');renderSlots();}
 function quickStart(){if(data.current)launchGame(data.current);else openDraw();}
 function startGame(){
@@ -444,7 +538,7 @@ else{openDraw();}
 }
 function restartGame(){if(activeCharacter)launchGame(activeCharacter);else quickStart();}
 /* =============================
-V18.5 平台配色系统
+V19.1 平台配色系统
 按参考图选款：高饱和糖果色，哑光塑料感。
 同一颜色三面明暗：顶面最亮(+15%)、左侧原色、右侧暗约18%。
 每个平台生成时随机分配 variant，相邻同造型不重复同配色。
@@ -1030,7 +1124,7 @@ current-=remove;
 }
 updateHUD();
 }
-function gameOver(){
+function gameOver(){uploadScore();
 playing=false;charging=false;
 $('chargeWrap').style.display='none';
 $('overScore').textContent=score;
