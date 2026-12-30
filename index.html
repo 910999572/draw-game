@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>画中跃 V14.4</title>
+<title>画中跃 V15.5</title>
 <style>
 *{box-sizing:border-box;touch-action:manipulation;
 -webkit-user-select:none;user-select:none;
@@ -69,7 +69,7 @@ h1{font-family:serif;font-size:64px;letter-spacing:12px;margin:0;color:#202b2b;t
 <button class="mainBtn" onclick="openDraw()">绘制小人</button>
 <button class="mainBtn secondary" onclick="openSlots()">我的小人</button>
 <button class="mainBtn" onclick="quickStart()">开始游戏</button>
-<div class="version">INK JUMP · V14.4</div>
+<div class="version">INK JUMP · V15.5</div>
 </div>
 </div>
 <div id="drawPage" class="page">
@@ -256,11 +256,23 @@ function clearDrawing(){strokes=[];renderDrawing();}
 function undoStroke(){strokes.pop();renderDrawing();}
 function saveCharacter(){
 if(!strokes.length){alert('请先画一个小人');return false;}
-const i=clamp(data.selected,0,4);
+let i=clamp(data.selected,0,4);
+if(data.slots[i]&&JSON.stringify(data.slots[i])!==JSON.stringify(strokes)){
+const empty=data.slots.findIndex(x=>!x);
+if(empty>=0)i=empty;
+}
 data.current=clone(strokes);
 data.slots[i]=clone(strokes);
 data.selected=i;
-if(persist()){alert('已保存到第 '+(i+1)+' 个存档');return true;}
+if(persist()){
+let toast=document.getElementById('saveToast');
+if(!toast){toast=document.createElement('div');toast.id='saveToast';
+toast.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#263333;color:#fff;padding:14px 22px;border-radius:12px;font-size:17px;z-index:99';
+document.body.appendChild(toast);}
+toast.textContent='✓ 已保存到存档 '+(i+1);
+toast.style.display='block';
+setTimeout(()=>{toast.style.display='none';openSlots();},900);
+return true;}
 return false;
 }
 function drawInk(g,s,w,h){
@@ -337,7 +349,7 @@ else{openDraw();}
 }
 function restartGame(){if(activeCharacter)launchGame(activeCharacter);else quickStart();}
 /* =============================
-V14.4 平台配色系统
+V15.5 平台配色系统
 按参考图选款：高饱和糖果色，哑光塑料感。
 同一颜色三面明暗：顶面最亮(+15%)、左侧原色、右侧暗约18%。
 每个平台生成时随机分配 variant，相邻同造型不重复同配色。
@@ -412,7 +424,10 @@ const list=variantLists[type];
 if(!list||list.length<2)return 0;
 const prev=platforms.length?platforms[platforms.length-1]:null;
 let v=Math.floor(Math.random()*list.length);
-if(prev&&prev.type===type&&prev.variant===v){
+const prevList=prev?variantLists[prev.type]:null;
+const prevColor=prevList?prevList[variantIndex(prev,prevList)]:null;
+let guard=0;
+while(prevColor&&list[v]===prevColor&&guard++<20){
 v=(v+1+Math.floor(Math.random()*(list.length-1)))%list.length;
 }
 return v;
@@ -572,14 +587,19 @@ const direction=chooseLayoutDirection(prev.x);
 /* 平台间距随机（参照跳一跳）：每次在左上/右上方向随机出现，
    距离近/中/远随机穿插，不固定；开局距离范围窄、偏近，
    时间越久范围越宽、远距离出现越多。最大距离保证满蓄力可达。 */
+/* 距离1-5：开局距离=3，以3为中心前后各2档，画面明确区分
+   1:200 2:245 3:290 4:345 5:405（中心距，档差明显）
+   10步后4和5概率逐步增加 */
 let gap;
 {
 const r=Math.random();
-const farP=time<60?.12:time<180?.25:.38;
-const nearP=time<60?.45:.30;
-if(r<nearP)gap=rand(300,345);        /* 近 */
-else if(r<1-farP)gap=rand(360,425);  /* 中 */
-else gap=rand(440,505);              /* 远 */
+const far=score<10?.18:Math.min(.55,.18+Math.floor((score-10)/10+1)*.07);
+const p5=far*.4,p4=far*.6,p3=.30,p2=(1-far-p3)*.56;
+if(r<p5)gap=rand(395,415);
+else if(r<p5+p4)gap=rand(335,355);
+else if(r<p5+p4+p3)gap=rand(282,298);
+else if(r<p5+p4+p3+p2)gap=rand(250,272);
+else gap=rand(148,162);
 }
 let type;
 {
@@ -610,9 +630,9 @@ const dx=direction*gap*rand(.82,.90);
 const x=prev.x+dx;
 const actualDx=x-prev.x;
 const dy=Math.sqrt(Math.max(1,gap*gap-actualDx*actualDx));
-if(dy<110)continue;
+if(dy<42)continue;
 const y=prev.y-dy;
-if(validPosition(x,y,candidate)){best={x,y};break;}
+if(gap<200||validPosition(x,y,candidate)){best={x,y};break;}
 }
 if(!best){
 const fallbackDirection=prev.x>360?-1:1;
@@ -867,7 +887,7 @@ if(distance>radius){
 player.state='dead';player.deadTime=0;combo=0;return;
 }
 const perfect=distance<radius*.32;
-player.x=target.x;player.y=target.y;
+/* 落点保留实际位置，不吸附中心 */
 player.state='idle';player.angle=0;
 player.scaleX=1.18;player.scaleY=.82;
 target.compress=1;
@@ -913,14 +933,14 @@ updateTutorial(dt);
 if(!tutorialActive&&player.state!=='dead')time+=dt;
 if(charging&&player.state==='charge'){
 if(tutorialActive&&tutorialStage===1){power=tutorialPower;}
-else{chargeTime+=dt;power=clamp(chargeTime/1.5,0,1.35);}
+else{chargeTime+=dt;power=clamp(.40+chargeTime*.50,0,1.35);}
 player.scaleX=1+power*.16;
 player.scaleY=Math.max(.70,1-power*.24);
 player.jumpOffset=power*8;
 player.angle=power>.75?Math.sin(time*85)*.025*power:0;
 if(platforms[current])platforms[current].compress=Math.min(1,power*.85);
-$('chargeFill').style.width=Math.min(100,power/1.35*100)+'%';
-$('chargeText').textContent='蓄力 '+Math.round(power/1.35*100)+'%';
+$('chargeFill').style.width=Math.min(100,Math.max(0,(power-.40)/.95*100))+'%';
+$('chargeText').textContent='蓄力 '+Math.round(Math.max(0,(power-.40)/.95*100))+'%';
 }else if(player.state==='spring'){
 /* 弹簧自动弹跳：先压缩蓄势，再自动跳向下一个平台中心 */
 player.springTimer-=dt;
@@ -1056,7 +1076,8 @@ const info=shadowInfo(p.type);
 const s=p.visualScale;
 const rx=p.rx,ry=p.ry;
 const isNew=['cube','layer','disc','cylinder','slab','tower'].includes(p.type);
-const bottomY=isNew?p.y+(p.baseRy+(p.height||50))*s:p.y+info.base*s;
+const effH=p.type==='cube'?Math.min(p.height||50,52):(p.height||50);
+const bottomY=isNew?p.y+(p.baseRy+effH)*s:p.y+info.base*s;
 const cy=bottomY-ry;
 const ox=-rx*.58,oy=ry*.30;
 g.save();
